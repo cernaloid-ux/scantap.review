@@ -18,7 +18,11 @@ import {
   scanEvents,
   venues,
 } from "@/db/schema";
-import { getActiveAdminSession, isAdminSecretPath } from "@/lib/auth";
+import {
+  getActiveAdminSession,
+  isAdminSecretPath,
+  isAdminUsernameRequired,
+} from "@/lib/auth";
 import { detectDeviceType } from "@/lib/scan-telemetry";
 import { getPublicBaseUrl, RESERVED_SLUGS } from "@/lib/validation";
 
@@ -48,7 +52,10 @@ export default async function DynamicSlugCodePage(props: {
       }
       return (
         <main className="min-h-screen bg-void flex items-center justify-center p-6">
-          <LoginForm adminBasePath={`/${slug}`} />
+          <LoginForm
+            adminBasePath={`/${slug}`}
+            requireUsername={isAdminUsernameRequired()}
+          />
         </main>
       );
     }

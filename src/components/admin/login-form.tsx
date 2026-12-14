@@ -18,7 +18,13 @@ function formatCountdown(totalSeconds: number): string {
   return `${mm}:${ss}`;
 }
 
-export function LoginForm({ adminBasePath }: { adminBasePath: string }) {
+export function LoginForm({
+  adminBasePath,
+  requireUsername = true,
+}: {
+  adminBasePath: string;
+  requireUsername?: boolean;
+}) {
   const router = useRouter();
 
   const [username, setUsername] = useState("");
@@ -84,7 +90,7 @@ export function LoginForm({ adminBasePath }: { adminBasePath: string }) {
 
       if (res.status === 429) {
         const retryHeader = Number(res.headers.get("Retry-After") || "0");
-        const seconds = data.retryAfterSeconds || retryHeader || 900;
+        const seconds = data.retryAfterSeconds || retryHeader || 3600;
         setLockSeconds(seconds);
         setError(data.error || "Слишком много неудачных попыток входа");
         setSubmitting(false);
@@ -119,44 +125,48 @@ export function LoginForm({ adminBasePath }: { adminBasePath: string }) {
 
       <h1 className="index-heading text-paper mb-2">Вход в панель</h1>
       <p className="text-[14px] leading-[1.6] text-steel mb-7">
-        Доступ защищён проверкой логина, пароля и ограничением попыток входа.
+        {requireUsername
+          ? "Доступ защищён проверкой логина, пароля и ограничением попыток (3 ошибки → блок 1 час)."
+          : "Введите код-пароль доступа. После 3 неверных попыток устройство блокируется на 1 час."}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="admin-username"
-            className="block font-mono text-[10px] uppercase tracking-[0.04em] text-ash mb-1.5"
-          >
-            Никнейм (логин)
-          </label>
-          <div className="relative">
-            <User
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-periwinkle pointer-events-none"
-            />
-            <input
-              id="admin-username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              required
-              autoFocus
-              disabled={isLocked}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Введите логин"
-              className="w-full bg-void border border-dashed border-graphite focus:border-paper outline-none pl-10 pr-4 py-2.5 text-[14px] text-paper placeholder:text-steel disabled:opacity-50 transition-colors"
-            />
+        {requireUsername && (
+          <div>
+            <label
+              htmlFor="admin-username"
+              className="block font-mono text-[10px] uppercase tracking-[0.04em] text-ash mb-1.5"
+            >
+              Никнейм (логин)
+            </label>
+            <div className="relative">
+              <User
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-periwinkle pointer-events-none"
+              />
+              <input
+                id="admin-username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                required
+                autoFocus
+                disabled={isLocked}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Введите логин"
+                className="w-full bg-void border border-dashed border-graphite focus:border-paper outline-none pl-10 pr-4 py-2.5 text-[14px] text-paper placeholder:text-steel disabled:opacity-50 transition-colors"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div>
           <label
             htmlFor="admin-password"
             className="block font-mono text-[10px] uppercase tracking-[0.04em] text-ash mb-1.5"
           >
-            Пароль
+            {requireUsername ? "Пароль" : "Код-пароль"}
           </label>
           <div className="relative">
             <Lock
@@ -167,12 +177,16 @@ export function LoginForm({ adminBasePath }: { adminBasePath: string }) {
               id="admin-password"
               name="password"
               type="password"
+              inputMode={requireUsername ? undefined : "numeric"}
               autoComplete="current-password"
               required
+              autoFocus={!requireUsername}
               disabled={isLocked}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Введите пароль"
+              placeholder={
+                requireUsername ? "Введите пароль" : "Введите код-пароль"
+              }
               className="w-full bg-void border border-dashed border-graphite focus:border-paper outline-none pl-10 pr-4 py-2.5 text-[14px] text-paper placeholder:text-steel disabled:opacity-50 transition-colors"
             />
           </div>

@@ -11,6 +11,7 @@ import {
   getDeviceCookieOptions,
   getSessionCookieOptions,
   hashIp,
+  isAdminUsernameRequired,
   recordFailedLoginAttempt,
   verifyAdminCredentials,
   verifySameOriginRequest,
@@ -93,7 +94,9 @@ export async function POST(request: Request) {
       return attachDeviceCookie(res);
     }
 
-    if (!username.trim() || !password) {
+    const requireUsername = isAdminUsernameRequired();
+
+    if ((requireUsername && !username.trim()) || !password) {
       const res = NextResponse.json(
         { error: "Неверные учётные данные" },
         { status: 401 }
@@ -107,7 +110,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Учётные данные администратора не настроены (проверьте ADMIN_USERNAME, ADMIN_PASSWORD/HASH, ADMIN_SECRET_PATH, SESSION_SECRET).",
+              "Учётные данные администратора не настроены (проверьте ADMIN_PASSWORD/HASH, ADMIN_SECRET_PATH, SESSION_SECRET).",
           },
           { status: 500 }
         );
@@ -116,7 +119,7 @@ export async function POST(request: Request) {
       const failResult = await recordFailedLoginAttempt({
         ipHash,
         deviceId: device.deviceId,
-        usernameAttempted: username.trim(),
+        usernameAttempted: username.trim() || (requireUsername ? "" : "passcode-admin"),
         userAgent,
       });
 
@@ -149,7 +152,7 @@ export async function POST(request: Request) {
       ipHash,
       deviceId: device.deviceId,
       userAgent,
-      username: username.trim(),
+      username: username.trim() || "passcode-admin",
       rememberMe,
     });
 

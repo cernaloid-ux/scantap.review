@@ -18,7 +18,7 @@ export const SESSION_TTL_SHORT_SEC = 60 * 60 * 12; // 12 hours
 const DEVICE_COOKIE_TTL_SEC = 60 * 60 * 24 * 365; // 1 year
 
 const LOCKOUT_DURATIONS_SEC = {
-  1: 15 * 60, // 15 minutes (3 failures)
+  1: 60 * 60, // 1 hour (3 failures)
   2: 2 * 60 * 60, // 2 hours (6 failures)
   3: 24 * 60 * 60, // 24 hours (9+ failures)
 } as const;
@@ -209,7 +209,15 @@ export function getSessionCookieOptions(maxAgeSeconds: number, request?: Request
 }
 
 /**
- * Verifies ADMIN_USERNAME + ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (scrypt:salt:hex)
+ * When ADMIN_USERNAME is configured, login requires both username and passcode.
+ * When ADMIN_USERNAME is omitted, login operates in passcode-only mode.
+ */
+export function isAdminUsernameRequired(): boolean {
+  return Boolean(process.env.ADMIN_USERNAME?.trim());
+}
+
+/**
+ * Verifies ADMIN_PASSWORD / ADMIN_PASSWORD_HASH (scrypt:salt:hex) and optional ADMIN_USERNAME
  * using constant-time comparison so neither field leaks timing differences.
  */
 export function verifyAdminCredentials(
@@ -223,7 +231,6 @@ export function verifyAdminCredentials(
   const sessionSecret = process.env.SESSION_SECRET?.trim();
 
   if (
-    !expectedUser ||
     (!expectedPasswordHash && !expectedPassword) ||
     !secretPath ||
     !sessionSecret ||
@@ -232,7 +239,9 @@ export function verifyAdminCredentials(
     return { ok: false, reason: "unconfigured" };
   }
 
-  const userOk = timingSafeEqualStr(usernameInput.trim(), expectedUser);
+  const userOk = expectedUser
+    ? timingSafeEqualStr(usernameInput.trim(), expectedUser)
+    : true;
 
   let passOk = false;
   if (expectedPasswordHash) {

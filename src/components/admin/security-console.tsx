@@ -261,7 +261,7 @@ export function SecurityConsole({
             СЧЁТЧИКИ И БЛОКИРОВКИ БРУТФОРСА ({lockouts.length})
           </div>
           <p className="text-[12px] text-steel mt-0.5">
-            3 ошибки → 15 мин, 6 ошибок → 2 часа, 9+ ошибок → 24 часа.
+            3 ошибки → 1 час, 6 ошибок → 2 часа, 9+ ошибок → 24 часа.
           </p>
         </div>
 

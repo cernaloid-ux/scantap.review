@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | `DATABASE_URL` | Да | Строка подключения к PostgreSQL (Neon, Supabase, Prisma Postgres). При наличии также поддерживается `DATABASE_URL_POOLED`. |
 | `ADMIN_SECRET_PATH` | Да | Секретный URL-префикс админ-панели (например, `studio-k9x4m2p8q7v1z5`). Без этой переменной админ-панель и вход полностью отключены (`404`). |
-| `ADMIN_USERNAME` | Да | Логин (никнейм) администратора для входа на `/${ADMIN_SECRET_PATH}/login`. |
+| `ADMIN_USERNAME` | Нет | Опциональный логин (никнейм) администратора. Если не задан, вход на `/${ADMIN_SECRET_PATH}/login` работает только по единому код-паролю. |
 | `ADMIN_PASSWORD` | Да* | Пароль администратора (*если не задан `ADMIN_PASSWORD_HASH`). |
 | `ADMIN_PASSWORD_HASH` | Нет | Опциональный `scrypt`-хеш пароля формата `scrypt:<salt>:<hex>`. Если задан, используется вместо `ADMIN_PASSWORD`. |
 | `SESSION_SECRET` | Да | Случайная строка (от 32 символов) для подписи `HttpOnly` cookie устройства и крипто-хэширования IP. Генерация: `openssl rand -hex 32`. |
@@ -63,14 +63,14 @@ npm run dev
 
 1. Подключите GitHub-репозиторий `cernaloid-ux/scantap.review` к проекту в Vercel (Framework Preset: `Next.js`, Root Directory: `.`).
 2. Подключите PostgreSQL (например, **Neon Postgres** из Vercel Marketplace) — Vercel автоматически добавит `DATABASE_URL`.
-3. В **Environment Variables** добавьте `ADMIN_SECRET_PATH`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (или `ADMIN_PASSWORD_HASH`), `SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL=https://scantap.review`.
+3. В **Environment Variables** добавьте `ADMIN_SECRET_PATH`, `ADMIN_PASSWORD` (или `ADMIN_PASSWORD_HASH`), `SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL=https://scantap.review` (и опционально `ADMIN_USERNAME`).
 4. Выполните миграцию схемы БД (`npm run db:push` или `npm run db:migrate`).
 
 ## Маршруты и безопасность
 
 - `/` и публичный магазин (`/catalog`, `/google-reviews`, `/tripadvisor`, `/how-it-works`, `/pricing`, `/industries`, `/cases`, `/blog`, `/blog/[articleSlug]`, `/faq`, `/contacts`, `/cart`) — публичный мультиязычный сайт `RU / RO / EN` (без ссылок на админку)
 - `/admin`, `/login`, `/dashboard`, `/wp-admin` — всегда возвращают **404**
-- `/${ADMIN_SECRET_PATH}/login` — скрытая страница входа (никнейм + пароль, защита от брутфорса в PostgreSQL: 3 ошибки → 15 мин, 6 → 2 часа, 9+ → 24 часа, HTTP `429` + `Retry-After`)
+- `/${ADMIN_SECRET_PATH}/login` — скрытая страница входа (код-пароль и опциональный логин, защита от брутфорса в PostgreSQL: 3 ошибки → 1 час, 6 → 2 часа, 9+ → 24 часа, HTTP `429` + `Retry-After`)
 - `/${ADMIN_SECRET_PATH}` — список заведений и создание партий QR/NFC
 - `/${ADMIN_SECRET_PATH}/venues/[id]` — настройки заведения, ссылки для NFC и встроенный редактор таблички
 - `/${ADMIN_SECRET_PATH}/editor` — автономный векторный конструктор
