@@ -37,6 +37,17 @@ export const RESERVED_SLUGS = new Set([
   "not-found",
   "404",
   "500",
+  "catalog",
+  "google-reviews",
+  "tripadvisor",
+  "how-it-works",
+  "pricing",
+  "industries",
+  "cases",
+  "blog",
+  "faq",
+  "contacts",
+  "cart",
 ]);
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

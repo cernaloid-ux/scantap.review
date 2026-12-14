@@ -106,13 +106,29 @@ export const adminSessions = pgTable(
 
 export type OrderLeadStatus = "new" | "in_progress" | "done";
 
+export interface OrderLeadCartItem {
+  skuId?: string;
+  platform: "google" | "tripadvisor" | "custom";
+  shape: "square" | "round";
+  color: "black" | "white" | "custom";
+  title: string;
+  quantity: number;
+  unitPriceMdl: number;
+}
+
 export const orderLeads = pgTable(
   "order_leads",
   {
     id: uuid("id").defaultRandom().primaryKey(),
     venueName: text("venue_name").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     contact: text("contact").notNull(),
+    city: text("city"),
+    address: text("address"),
     quantity: text("quantity").notNull(),
+    items: jsonb("items").$type<OrderLeadCartItem[]>(),
+    totalMdl: integer("total_mdl"),
     comment: text("comment"),
     status: text("status").$type<OrderLeadStatus>().default("new").notNull(),
     ipHash: text("ip_hash").notNull(),

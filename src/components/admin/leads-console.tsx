@@ -3,13 +3,19 @@
 import { Check, Copy, PlusCircle, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
-import type { OrderLeadStatus } from "@/db/schema";
+import type { OrderLeadCartItem, OrderLeadStatus } from "@/db/schema";
 
 export interface OrderLeadItem {
   id: string;
   venueName: string;
+  firstName?: string | null;
+  lastName?: string | null;
   contact: string;
+  city?: string | null;
+  address?: string | null;
   quantity: string;
+  items?: OrderLeadCartItem[] | null;
+  totalMdl?: number | null;
   comment: string | null;
   status: OrderLeadStatus;
   createdAt: string;
@@ -205,10 +211,44 @@ export function LeadsConsole({
                   <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-dashed border-periwinkle text-periwinkle">
                     {lead.quantity} шт.
                   </span>
+                  {typeof lead.totalMdl === "number" && lead.totalMdl > 0 ? (
+                    <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-dashed border-paper/60 text-paper">
+                      {lead.totalMdl} MDL
+                    </span>
+                  ) : null}
                   <span className="font-mono text-[11px] text-steel">
                     {fmtDate(lead.createdAt)}
                   </span>
                 </div>
+
+                {(lead.firstName || lead.lastName || lead.city || lead.address) ? (
+                  <div className="text-[12px] text-ash font-mono flex flex-wrap gap-x-3 gap-y-1">
+                    {(lead.firstName || lead.lastName) ? (
+                      <span>
+                        {[lead.firstName, lead.lastName].filter(Boolean).join(" ")}
+                      </span>
+                    ) : null}
+                    {(lead.city || lead.address) ? (
+                      <span className="text-steel">
+                        {[lead.city, lead.address].filter(Boolean).join(", ")}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {lead.items && lead.items.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {lead.items.map((item, idx) => (
+                      <span
+                        key={`${lead.id}-it-${idx}`}
+                        className="border border-dashed border-graphite bg-void px-2 py-0.5 font-mono text-[10px] text-ash"
+                      >
+                        {item.title} ({item.shape === "round" ? "Ø6см" : "6×6см"}) ×{" "}
+                        {item.quantity} @ {item.unitPriceMdl} лей
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="flex items-center gap-2 font-mono text-[13px] text-paper">
                   <span>{lead.contact}</span>

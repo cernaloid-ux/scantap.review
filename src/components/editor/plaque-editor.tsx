@@ -1009,7 +1009,8 @@ export function PlaqueEditor({
                     {PLAQUE_FORMAT_PRESETS.map((preset) => {
                       const active =
                         design.widthMm === preset.widthMm &&
-                        design.heightMm === preset.heightMm;
+                        design.heightMm === preset.heightMm &&
+                        Math.abs(design.cornerRadiusMm - preset.cornerRadiusMm) < 1;
                       return (
                         <button
                           key={preset.id}
@@ -1085,7 +1086,7 @@ export function PlaqueEditor({
                     label="Скругление углов"
                     displayValue={`${design.cornerRadiusMm} мм`}
                     min={0}
-                    max={20}
+                    max={Math.floor(Math.min(design.widthMm, design.heightMm) / 2)}
                     step={0.5}
                     value={design.cornerRadiusMm}
                     onChange={(v) => updateDesign("cornerRadiusMm", v)}
@@ -1152,7 +1153,7 @@ export function PlaqueEditor({
                   <RangeSliderRow
                     label="Размер QR-кода"
                     displayValue={`${design.qrSizeMm} мм`}
-                    min={20}
+                    min={16}
                     max={85}
                     step={1}
                     value={design.qrSizeMm}
@@ -1357,10 +1358,32 @@ export function PlaqueEditor({
                   <ToggleRow
                     label="Иконка Google G"
                     checked={design.showGoogleIcon}
-                    onChange={(v) => updateDesign("showGoogleIcon", v)}
+                    onChange={(v) =>
+                      setDesign((prev) => ({
+                        ...prev,
+                        showGoogleIcon: v,
+                        showTripAdvisorIcon: v ? false : prev.showTripAdvisorIcon,
+                      }))
+                    }
                   />
                   <ToggleRow
-                    label="5 звёзд рейтинга"
+                    label="Иконка TripAdvisor (сова)"
+                    hint="Векторная сова + 5 кружков рейтинга для TripAdvisor"
+                    checked={Boolean(design.showTripAdvisorIcon)}
+                    onChange={(v) =>
+                      setDesign((prev) => ({
+                        ...prev,
+                        showTripAdvisorIcon: v,
+                        showGoogleIcon: v ? false : prev.showGoogleIcon,
+                      }))
+                    }
+                  />
+                  <ToggleRow
+                    label={
+                      design.showTripAdvisorIcon
+                        ? "5 кружков рейтинга TripAdvisor"
+                        : "5 звёзд рейтинга"
+                    }
                     checked={design.showStars}
                     onChange={(v) => updateDesign("showStars", v)}
                   />
@@ -1517,12 +1540,16 @@ export function PlaqueEditor({
                 />
 
                 <ElementLayoutCard
-                  title="Иконка Google + 5 звёзд"
-                  enabled={design.showGoogleIcon || design.showStars}
+                  title="Иконка Google / TripAdvisor + Рейтинг"
+                  enabled={
+                    design.showGoogleIcon ||
+                    Boolean(design.showTripAdvisorIcon) ||
+                    design.showStars
+                  }
                   onToggle={(next) =>
                     setDesign((prev) => ({
                       ...prev,
-                      showGoogleIcon: next,
+                      showGoogleIcon: next && !prev.showTripAdvisorIcon,
                       showStars: next,
                     }))
                   }
@@ -1538,11 +1565,17 @@ export function PlaqueEditor({
                   offsetY={design.elementOffsetsY.badgeMm}
                   onOffsetChange={(v) => updateElementOffset("badgeMm", v)}
                   extra={
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
-                          updateDesign("showGoogleIcon", !design.showGoogleIcon)
+                          setDesign((prev) => ({
+                            ...prev,
+                            showGoogleIcon: !prev.showGoogleIcon,
+                            showTripAdvisorIcon: !prev.showGoogleIcon
+                              ? false
+                              : prev.showTripAdvisorIcon,
+                          }))
                         }
                         className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
                           design.showGoogleIcon
@@ -1550,7 +1583,26 @@ export function PlaqueEditor({
                             : "border-graphite text-steel"
                         }`}
                       >
-                        Google G: {design.showGoogleIcon ? "ВКЛ" : "ВЫКЛ"}
+                        Google: {design.showGoogleIcon ? "ВКЛ" : "ВЫКЛ"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDesign((prev) => ({
+                            ...prev,
+                            showTripAdvisorIcon: !prev.showTripAdvisorIcon,
+                            showGoogleIcon: !prev.showTripAdvisorIcon
+                              ? false
+                              : prev.showGoogleIcon,
+                          }))
+                        }
+                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                          design.showTripAdvisorIcon
+                            ? "border-paper text-paper"
+                            : "border-graphite text-steel"
+                        }`}
+                      >
+                        TripAdv: {design.showTripAdvisorIcon ? "ВКЛ" : "ВЫКЛ"}
                       </button>
                       <button
                         type="button"
@@ -1563,7 +1615,8 @@ export function PlaqueEditor({
                             : "border-graphite text-steel"
                         }`}
                       >
-                        5 звёзд: {design.showStars ? "ВКЛ" : "ВЫКЛ"}
+                        {design.showTripAdvisorIcon ? "Круги" : "Звёзды"}:{" "}
+                        {design.showStars ? "ВКЛ" : "ВЫКЛ"}
                       </button>
                     </div>
                   }

@@ -157,6 +157,132 @@ function starPath(cx: number, cy: number, outerR: number): string {
   return pts.join("");
 }
 
+function circlePath(cx: number, cy: number, r: number): string {
+  const rad = Math.max(0.05, r);
+  return `M${fmt(cx - rad)} ${fmt(cy)}a${fmt(rad)} ${fmt(rad)} 0 1 0 ${fmt(rad * 2)} 0a${fmt(rad)} ${fmt(rad)} 0 1 0 ${fmt(-rad * 2)} 0Z`;
+}
+
+/**
+ * Clean geometric TripAdvisor owl emblem rendered via flat CorelDRAW-safe vector fills.
+ */
+function buildTripAdvisorOwlPaths(
+  x: number,
+  y: number,
+  size: number,
+  owlColor: string,
+  cutoutColor: string
+): VectorPathPrimitive[] {
+  const w = size * 1.48;
+  const h = size;
+  const eyeY = y + h * 0.56;
+  const lx = x + w * 0.28;
+  const rx = x + w * 0.72;
+  const rOuter = h * 0.36;
+  const rInner = h * 0.22;
+  const rPupil = h * 0.1;
+
+  const midX = x + w * 0.5;
+  const browTop = y + h * 0.08;
+  const browBot = y + h * 0.25;
+
+  return [
+    // Brow arch + ear tips bridging both eyes
+    {
+      kind: "path",
+      fill: owlColor,
+      d: `M${fmt(x + w * 0.06)} ${fmt(y + h * 0.22)}L${fmt(x + w * 0.26)} ${fmt(browTop + h * 0.06)}Q${fmt(midX)} ${fmt(browTop)} ${fmt(x + w * 0.74)} ${fmt(browTop + h * 0.06)}L${fmt(x + w * 0.94)} ${fmt(y + h * 0.22)}L${fmt(x + w * 0.84)} ${fmt(browBot + h * 0.12)}Q${fmt(midX)} ${fmt(browBot)} ${fmt(x + w * 0.16)} ${fmt(browBot + h * 0.12)}Z`,
+    },
+    // Center triangular beak
+    {
+      kind: "path",
+      fill: owlColor,
+      d: `M${fmt(midX - w * 0.07)} ${fmt(y + h * 0.62)}L${fmt(midX + w * 0.07)} ${fmt(y + h * 0.62)}L${fmt(midX)} ${fmt(y + h * 0.92)}Z`,
+    },
+    // Twin eye rings + pupils
+    { kind: "path", fill: owlColor, d: circlePath(lx, eyeY, rOuter) },
+    { kind: "path", fill: owlColor, d: circlePath(rx, eyeY, rOuter) },
+    { kind: "path", fill: cutoutColor, d: circlePath(lx, eyeY, rInner) },
+    { kind: "path", fill: cutoutColor, d: circlePath(rx, eyeY, rInner) },
+    { kind: "path", fill: owlColor, d: circlePath(lx, eyeY, rPupil) },
+    { kind: "path", fill: owlColor, d: circlePath(rx, eyeY, rPupil) },
+  ];
+}
+
+function buildRatingBadgePrimitives(
+  design: PlaqueDesignConfig,
+  bh: number,
+  align: PlaqueAlignment,
+  safeLeft: number,
+  safeRight: number,
+  by: number,
+  wideGap: boolean
+): VectorPathPrimitive[] {
+  const result: VectorPathPrimitive[] = [];
+  const showG = design.showGoogleIcon;
+  const showTA = Boolean(design.showTripAdvisorIcon) && !showG;
+  const iconW = showG ? bh : showTA ? bh * 1.48 : 0;
+
+  const starR = bh * 0.35;
+  const starStep = wideGap ? starR * 2.35 : starR * 2.2;
+  const starsW = design.showStars ? starR * 2 + 4 * starStep : 0;
+  const innerGap =
+    iconW > 0 && starsW > 0
+      ? wideGap
+        ? Math.max(2, bh * 0.4)
+        : 2
+      : 0;
+  const totalW = iconW + innerGap + starsW;
+
+  let bx = alignedX(align, safeLeft, safeRight, totalW);
+  if (showG) {
+    result.push(...buildGoogleGPaths(bx, by, bh));
+    bx += iconW + innerGap;
+  } else if (showTA) {
+    result.push(
+      ...buildTripAdvisorOwlPaths(
+        bx,
+        by,
+        bh,
+        design.accentColor,
+        design.backgroundColor
+      )
+    );
+    bx += iconW + innerGap;
+  }
+
+  if (design.showStars) {
+    for (let i = 0; i < 5; i += 1) {
+      const cx = bx + starR + i * starStep;
+      const cy = by + bh / 2;
+      if (showTA) {
+        result.push({
+          kind: "path",
+          fill: design.accentColor,
+          d: circlePath(cx, cy, starR * 0.92),
+        });
+        result.push({
+          kind: "path",
+          fill: design.backgroundColor,
+          d: circlePath(cx, cy, starR * 0.62),
+        });
+        result.push({
+          kind: "path",
+          fill: design.accentColor,
+          d: circlePath(cx, cy, starR * 0.4),
+        });
+      } else {
+        result.push({
+          kind: "path",
+          fill: design.accentColor,
+          d: starPath(cx, cy, starR),
+        });
+      }
+    }
+  }
+
+  return result;
+}
+
 /**
  * Builds clean flat vector paths for the Google "G" emblem inside [x, x+size] x [y, y+size].
  * Uses 4 explicit HEX fills without masks, gradients, or transparency for CorelDRAW X4/X5 safety.
@@ -363,7 +489,10 @@ export function computePlaqueLayout(
     });
   }
 
-  const sideMargin = clamp(widthMm * 0.085, 6, 14);
+  const isCircle = cornerRadiusMm >= Math.min(widthMm, heightMm) * 0.4;
+  const sideMargin = isCircle
+    ? clamp(widthMm * 0.135, 6, 16)
+    : clamp(widthMm * 0.085, 4.5, 14);
   const safeLeft = trimX + sideMargin;
   const safeRight = trimX + widthMm - sideMargin;
   const safeWidth = safeRight - safeLeft;
@@ -378,16 +507,16 @@ export function computePlaqueLayout(
   };
   const aligns = design.elementAlignments ?? {};
 
-  const badgeScale = clamp(design.badgeScale ?? 1, 0.7, 1.5);
-  const headlineScale = clamp(design.headlineScale ?? 1, 0.7, 1.5);
-  const subtitleScale = clamp(design.subtitleScale ?? 1, 0.7, 1.5);
-  const brandScale = clamp(design.brandScale ?? 1, 0.7, 1.5);
+  const badgeScale = clamp(design.badgeScale ?? 1, 0.6, 1.5);
+  const headlineScale = clamp(design.headlineScale ?? 1, 0.6, 1.5);
+  const subtitleScale = clamp(design.subtitleScale ?? 1, 0.6, 1.5);
+  const brandScale = clamp(design.brandScale ?? 1, 0.6, 1.5);
 
   const hasFooter =
     design.brandPosition !== "hidden" ||
     Boolean(design.showPlaqueNumber && options.plaqueNumber);
   const footerHeight = hasFooter
-    ? clamp(heightMm * 0.045 * brandScale, 4.8, 9)
+    ? clamp(heightMm * 0.052 * brandScale, 3.6, 9)
     : 0;
 
   const padTop = clamp(design.paddingTopMm, 4, heightMm * 0.25);
@@ -456,7 +585,7 @@ export function computePlaqueLayout(
       ? Math.min(design.logoSizeMm * 0.55, availableHeight * 0.26, 12)
       : 0;
     const badgeH =
-      design.showGoogleIcon || design.showStars
+      design.showGoogleIcon || design.showTripAdvisorIcon || design.showStars
         ? clamp(heightMm * 0.075, 3.6, 7) * badgeScale
         : 0;
 
@@ -525,30 +654,17 @@ export function computePlaqueLayout(
     if (badgeH > 0) {
       const bh = badgeH * scaleDown;
       const by = cursorY + (offsets.badgeMm || 0);
-      const gSize = design.showGoogleIcon ? bh : 0;
-      const starR = bh * 0.36;
-      const starStep = starR * 2.2;
-      const starsW = design.showStars ? starR * 2 + 4 * starStep : 0;
-      const totalW = gSize + (gSize > 0 && starsW > 0 ? 2 : 0) + starsW;
-      let bx = alignedX(
-        aligns.badge ?? design.alignment,
-        safeLeft,
-        leftSafeRight,
-        totalW
+      primitives.push(
+        ...buildRatingBadgePrimitives(
+          design,
+          bh,
+          aligns.badge ?? design.alignment,
+          safeLeft,
+          leftSafeRight,
+          by,
+          false
+        )
       );
-      if (design.showGoogleIcon) {
-        primitives.push(...buildGoogleGPaths(bx, by, gSize));
-        bx += gSize + 2;
-      }
-      if (design.showStars) {
-        for (let i = 0; i < 5; i += 1) {
-          primitives.push({
-            kind: "path",
-            fill: design.accentColor,
-            d: starPath(bx + starR + i * starStep, by + bh / 2, starR),
-          });
-        }
-      }
       cursorY += bh + gap * scaleDown;
     }
 
@@ -636,21 +752,21 @@ export function computePlaqueLayout(
       if (nfcD) primitives.push({ kind: "path", fill: design.nfcColor, d: nfcD });
     }
   } else {
-    // PORTRAIT / SQUARE SMART REFLOW LAYOUT (e.g. 100x150, 120x170, 100x100)
-    let logoTargetH = design.logo ? clamp(design.logoSizeMm, 6, 44) : 0;
+    // PORTRAIT / SQUARE SMART REFLOW LAYOUT (e.g. 60x60, Ø60, 100x150, 120x170)
+    let logoTargetH = design.logo ? clamp(design.logoSizeMm, 5, 44) : 0;
     let qrTargetSize = Math.max(
-      20,
-      Math.min(safeWidth * 0.86, design.qrSizeMm || 46)
+      16,
+      Math.min(safeWidth * 0.86, design.qrSizeMm || 24)
     );
     let headSize =
-      clamp(widthMm * 0.072, 4.8, 11) * design.fontScale * headlineScale;
+      clamp(widthMm * 0.068, 3.6, 11) * design.fontScale * headlineScale;
     let subSize =
-      clamp(widthMm * 0.036, 2.9, 5.6) * design.fontScale * subtitleScale;
-    let gap = clamp(design.blockGapMm, 2, 12);
+      clamp(widthMm * 0.036, 2.3, 5.6) * design.fontScale * subtitleScale;
+    let gap = clamp(design.blockGapMm, 1.5, 12);
 
     const badgeH =
-      design.showGoogleIcon || design.showStars
-        ? clamp(widthMm * 0.072, 5.5, 9.5) * badgeScale
+      design.showGoogleIcon || design.showTripAdvisorIcon || design.showStars
+        ? clamp(widthMm * 0.072, 4.2, 9.5) * badgeScale
         : 0;
 
     let headLines = wrapTextLines(fonts.black, design.headline, headSize, safeWidth);
@@ -745,36 +861,20 @@ export function computePlaqueLayout(
       cursorY += h + gap;
     }
 
-    // Block 2: Google G + 5 Stars
+    // Block 2: Platform Badge (Google G / TripAdvisor Owl) + 5 Stars/Circles
     if (badgeH > 0) {
-      const gSize = design.showGoogleIcon ? badgeH : 0;
-      const starR = badgeH * 0.36;
-      const starStep = starR * 2.35;
-      const starsW = design.showStars ? starR * 2 + 4 * starStep : 0;
-      const innerGap =
-        gSize > 0 && starsW > 0 ? Math.max(2.5, badgeH * 0.45) : 0;
-      const totalBadgeW = gSize + innerGap + starsW;
-
-      let bx = alignedX(
-        aligns.badge ?? design.alignment,
-        safeLeft,
-        safeRight,
-        totalBadgeW
-      );
       const by = cursorY + (offsets.badgeMm || 0);
-      if (design.showGoogleIcon) {
-        primitives.push(...buildGoogleGPaths(bx, by, gSize));
-        bx += gSize + innerGap;
-      }
-      if (design.showStars) {
-        for (let i = 0; i < 5; i += 1) {
-          primitives.push({
-            kind: "path",
-            fill: design.accentColor,
-            d: starPath(bx + starR + i * starStep, by + badgeH / 2, starR),
-          });
-        }
-      }
+      primitives.push(
+        ...buildRatingBadgePrimitives(
+          design,
+          badgeH,
+          aligns.badge ?? design.alignment,
+          safeLeft,
+          safeRight,
+          by,
+          true
+        )
+      );
       cursorY += badgeH + gap;
     }
 
@@ -959,8 +1059,8 @@ export function computePlaqueLayout(
   // Footer corner elements: brand text + optional plaque number
   if (hasFooter) {
     const footerBaselineY =
-      trimY + heightMm - Math.max(4, padBottom * 0.55) + (offsets.brandMm || 0);
-    const metaFs = clamp(widthMm * 0.028, 2.1, 3.1) * brandScale;
+      trimY + heightMm - Math.max(3, padBottom * 0.52) + (offsets.brandMm || 0);
+    const metaFs = clamp(widthMm * 0.026, 1.85, 3.0) * brandScale;
     const iconS = metaFs * 1.15;
 
     const plaqueLabel =
@@ -973,8 +1073,9 @@ export function computePlaqueLayout(
       const brandW = measureTextWidthMm(fonts.mono, brandStr, metaFs);
       const totalBrandW = iconS + 1.3 + brandW;
 
-      const brandX =
-        design.brandPosition === "bottom-left"
+      const brandX = isCircle
+        ? (safeLeft + safeRight - totalBrandW) / 2
+        : design.brandPosition === "bottom-left"
           ? safeLeft
           : safeRight - totalBrandW;
 

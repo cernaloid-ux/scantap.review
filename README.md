@@ -5,9 +5,9 @@
 ## Стек
 
 - **Framework:** Next.js 16 (App Router, TypeScript, чистый Node.js SSR без `middleware.ts`/`proxy.ts`)
-- **Стили:** Tailwind CSS v4 (дизайн-система Index)
+- **Стили:** Tailwind CSS v4 (публичный сайт в дизайн-системе Dovetail `#0a0a0a` / `#141414` / `#6798ff`, мультиязычность `RU / RO / EN`)
 - **База данных:** PostgreSQL (Neon / Vercel Marketplace Postgres / Supabase / Prisma Postgres) + Drizzle ORM
-- **Векторный экспорт:** `qrcode` (чистые векторные пути), `opentype.js` (шрифты в кривые / Outlines), `pdf-lib` (PDF 1.4 в миллиметрах), `jszip` (массовый экспорт и раскладка на лист)
+- **Векторный экспорт:** `qrcode` (чистые векторные пути), `opentype.js` (шрифты в кривые / Outlines), `pdf-lib` (PDF 1.4 в миллиметрах, формат `60×60 мм` квадрат / круг Ø60 мм + Google & TripAdvisor), `jszip` (массовый экспорт и раскладка на лист)
 
 ## Переменные окружения (Vercel и локальный запуск)
 
@@ -22,6 +22,8 @@
 | `ADMIN_PASSWORD_HASH` | Нет | Опциональный `scrypt`-хеш пароля формата `scrypt:<salt>:<hex>`. Если задан, используется вместо `ADMIN_PASSWORD`. |
 | `SESSION_SECRET` | Да | Случайная строка (от 32 символов) для подписи `HttpOnly` cookie устройства и крипто-хэширования IP. Генерация: `openssl rand -hex 32`. |
 | `NEXT_PUBLIC_SITE_URL` | Нет | Канонический домен для генерации QR/NFC-ссылок (по умолчанию `https://scantap.review`). |
+| `TELEGRAM_BOT_TOKEN` | Нет | Токен Telegram-бота для уведомлений о новых заказах из корзины (при отсутствии используется безопасная заглушка с логированием). |
+| `TELEGRAM_CHAT_ID` | Нет | ID чата / канала Telegram для отправки деталей заказа (при отсутствии тихо пропускается). |
 
 Генерация `ADMIN_PASSWORD_HASH`:
 
@@ -66,7 +68,7 @@ npm run dev
 
 ## Маршруты и безопасность
 
-- `/` — публичный лендинг `scantap.review` (без каких-либо ссылок или упоминаний админ-панели)
+- `/` и публичный магазин (`/catalog`, `/google-reviews`, `/tripadvisor`, `/how-it-works`, `/pricing`, `/industries`, `/cases`, `/blog`, `/blog/[articleSlug]`, `/faq`, `/contacts`, `/cart`) — публичный мультиязычный сайт `RU / RO / EN` (без ссылок на админку)
 - `/admin`, `/login`, `/dashboard`, `/wp-admin` — всегда возвращают **404**
 - `/${ADMIN_SECRET_PATH}/login` — скрытая страница входа (никнейм + пароль, защита от брутфорса в PostgreSQL: 3 ошибки → 15 мин, 6 → 2 часа, 9+ → 24 часа, HTTP `429` + `Retry-After`)
 - `/${ADMIN_SECRET_PATH}` — список заведений и создание партий QR/NFC
