@@ -8,12 +8,12 @@ interface BrandLogoProps {
 }
 
 /**
- * Custom architectural SVG monogram + wordmark for scantap.review
- * following Index blueprint aesthetics: viewfinder brackets + tap impulse.
+ * Custom geometric Dovetail-grade logo for scantap.review:
+ * rounded 60x60 sticker silhouette enclosing NFC tap wave + node.
  */
 export function BrandMark({
   color = "#FFFFFF",
-  accentColor = "#7089BA",
+  accentColor = "#6798FF",
   size = 24,
   className,
 }: {
@@ -32,57 +32,47 @@ export function BrandMark({
       className={className}
       aria-hidden="true"
     >
-      {/* Outer viewfinder corner brackets */}
-      <path
-        d="M2.5 8V3.5C2.5 2.94772 2.94772 2.5 3.5 2.5H8"
+      {/* 60x60 3D epoxy sticker square dome outline */}
+      <rect
+        x="2"
+        y="2"
+        width="20"
+        height="20"
+        rx="5.5"
         stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="square"
+        strokeWidth="1.6"
       />
-      <path
-        d="M16 2.5H20.5C21.0523 2.5 21.5 2.94772 21.5 3.5V8"
+      <rect
+        x="4.5"
+        y="4.5"
+        width="15"
+        height="15"
+        rx="3.4"
         stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="square"
-      />
-      <path
-        d="M21.5 16V20.5C21.5 21.0523 21.0523 21.5 20.5 21.5H16"
-        stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="square"
-      />
-      <path
-        d="M8 21.5H3.5C2.94772 21.5 2.5 21.0523 2.5 20.5V16"
-        stroke={color}
-        strokeWidth="1.5"
-        strokeLinecap="square"
+        strokeOpacity="0.22"
+        strokeWidth="1"
       />
 
-      {/* Precision scanner crosshair ticks */}
-      <path
-        d="M12 5.5V7.2M12 16.8V18.5M5.5 12H7.2M16.8 12H18.5"
-        stroke={color}
-        strokeOpacity="0.45"
-        strokeWidth="1.1"
-      />
+      {/* Top-left QR anchor pip */}
+      <rect x="6.5" y="6.5" width="3.2" height="3.2" rx="0.8" fill={color} />
 
-      {/* Concentric NFC tap impulse arcs */}
+      {/* NFC impulse arcs radiating from tap point */}
       <path
-        d="M8.8 15.2C8.8 11.6654 11.6654 8.8 15.2 8.8"
+        d="M11 16.5C11 13.4624 13.4624 11 16.5 11"
         stroke={accentColor}
-        strokeWidth="1.5"
+        strokeWidth="1.6"
         strokeLinecap="round"
       />
       <path
-        d="M6.4 15.2C6.4 10.3399 10.3399 6.4 15.2 6.4"
+        d="M8.5 16.5C8.5 12.0817 12.0817 8.5 16.5 8.5"
         stroke={color}
-        strokeOpacity="0.65"
-        strokeWidth="1.2"
+        strokeOpacity="0.6"
+        strokeWidth="1.25"
         strokeLinecap="round"
       />
 
-      {/* Tap contact origin node */}
-      <circle cx="15.2" cy="15.2" r="2.2" fill={accentColor} />
+      {/* Active NFC contact point */}
+      <circle cx="15.8" cy="15.8" r="2.1" fill={accentColor} />
     </svg>
   );
 }
@@ -93,21 +83,21 @@ export function BrandLogo({
   showWordmark = true,
   className = "",
 }: BrandLogoProps) {
-  const fg = variant === "dark" ? "#FFFFFF" : "#000000";
-  const accent = "#7089BA";
-  const markSize = size === "sm" ? 20 : size === "lg" ? 28 : 24;
+  const fg = variant === "dark" ? "#FFFFFF" : "#0A0A0A";
+  const accent = "#6798FF";
+  const markSize = size === "sm" ? 21 : size === "lg" ? 28 : 24;
   const textSize =
-    size === "sm" ? "text-[14px]" : size === "lg" ? "text-[18px]" : "text-[15px]";
+    size === "sm" ? "text-[14px]" : size === "lg" ? "text-[19px]" : "text-[16px]";
 
   return (
     <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <BrandMark color={fg} accentColor={accent} size={markSize} />
       {showWordmark ? (
         <span
-          className={`font-sans font-medium tracking-[-0.025em] leading-none ${textSize}`}
+          className={`${textSize} font-semibold tracking-[-0.03em] leading-none`}
           style={{ color: fg }}
         >
-          scantap<span style={{ color: "#808080" }}>.review</span>
+          scantap<span style={{ color: accent }}>.review</span>
         </span>
       ) : null}
     </span>
