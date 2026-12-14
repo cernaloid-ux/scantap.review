@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/functions": "^4.0.0",
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^15.0.2",

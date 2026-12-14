@@ -1,13 +1,26 @@
+import { Pool as NeonPool } from "@neondatabase/serverless";
 import { attachDatabasePool } from "@vercel/functions";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import {
+  drizzle as drizzlePg,
+  type NodePgDatabase,
+} from "drizzle-orm/node-postgres";
+import { Pool as PgPool } from "pg";
 import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
 
 declare global {
-  var __scantapPool: Pool | undefined;
+  var __scantapPool: PgPool | NeonPool | undefined;
   var __scantapDb: AppDatabase | undefined;
+}
+
+function isNeonHost(connectionString: string): boolean {
+  try {
+    return new URL(connectionString).hostname.endsWith(".neon.tech");
+  } catch {
+    return false;
+  }
 }
 
 function resolveConnectionString(): string {
@@ -31,19 +44,31 @@ export function getDb(): AppDatabase {
   }
 
   const connectionString = resolveConnectionString();
-  const pool =
-    globalThis.__scantapPool ??
-    new Pool({
-      connectionString,
-      max: 10,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
-    });
+  const poolConfig = {
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  };
+
+  let pool: PgPool | NeonPool;
+  let db: AppDatabase;
+  if (isNeonHost(connectionString)) {
+    pool =
+      globalThis.__scantapPool instanceof NeonPool
+        ? globalThis.__scantapPool
+        : new NeonPool(poolConfig);
+    // NeonDatabase shares the full PgDatabase query & transaction API with NodePgDatabase
+    db = drizzleNeon(pool, { schema }) as unknown as AppDatabase;
+  } else {
+    pool =
+      globalThis.__scantapPool instanceof PgPool
+        ? globalThis.__scantapPool
+        : new PgPool(poolConfig);
+    db = drizzlePg(pool, { schema });
+  }
 
   attachDatabasePool(pool);
-
-  const db = drizzle(pool, { schema });
-
   if (process.env.NODE_ENV !== "production") {
     globalThis.__scantapPool = pool;
   }
