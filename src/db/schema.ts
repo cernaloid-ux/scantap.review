@@ -55,6 +55,55 @@ export const plaques = pgTable(
   ]
 );
 
+export const authLockouts = pgTable("auth_lockouts", {
+  key: text("key").primaryKey(),
+  failedAttempts: integer("failed_attempts").default(0).notNull(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lockoutLevel: integer("lockout_level").default(0).notNull(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export type AuthAuditEvent =
+  | "login_success"
+  | "login_failed"
+  | "lockout_triggered"
+  | "logout"
+  | "sessions_revoked";
+
+export const authAuditLogs = pgTable(
+  "auth_audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    event: text("event").$type<AuthAuditEvent>().notNull(),
+    usernameAttempted: text("username_attempted"),
+    ipHash: text("ip_hash").notNull(),
+    userAgent: text("user_agent").notNull(),
+    deviceId: text("device_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("auth_audit_logs_created_idx").on(table.createdAt)]
+);
+
+export const adminSessions = pgTable(
+  "admin_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tokenHash: text("token_hash").notNull().unique(),
+    deviceLabel: text("device_label").notNull(),
+    ipMasked: text("ip_masked").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [index("admin_sessions_expires_idx").on(table.expiresAt)]
+);
+
 export const venuesRelations = relations(venues, ({ many }) => ({
   plaques: many(plaques),
 }));
@@ -70,3 +119,6 @@ export type VenueRecord = typeof venues.$inferSelect;
 export type NewVenueRecord = typeof venues.$inferInsert;
 export type PlaqueRecord = typeof plaques.$inferSelect;
 export type NewPlaqueRecord = typeof plaques.$inferInsert;
+export type AuthLockoutRecord = typeof authLockouts.$inferSelect;
+export type AuthAuditLogRecord = typeof authAuditLogs.$inferSelect;
+export type AdminSessionRecord = typeof adminSessions.$inferSelect;

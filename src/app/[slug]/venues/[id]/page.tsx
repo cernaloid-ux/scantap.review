@@ -1,32 +1,44 @@
 import { asc, eq } from "drizzle-orm";
-import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
-import { AdminShell } from "@/components/admin/admin-shell";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
 import { VenueDetailClient } from "@/components/admin/venue-detail-client";
 import { getDb, isDatabaseConfigured } from "@/db";
 import { plaques, venues } from "@/db/schema";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { isAdminSecretPath } from "@/lib/auth";
 import { getPublicBaseUrl } from "@/lib/validation";
 import { mergePlaqueDesign } from "@/types/plaque";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function VenueDetailLoader({
-  paramsPromise,
-}: {
-  paramsPromise: Promise<{ id: string }>;
+export default async function SecretVenueDetailPage(props: {
+  params: Promise<{ slug: string; id: string }>;
 }) {
-  const authed = await isAdminAuthenticated();
-  if (!authed) {
-    redirect("/login");
-  }
+  const { slug: rawSlug, id } = await props.params;
+  const slug = rawSlug.trim();
 
-  const { id } = await paramsPromise;
-  if (!UUID_REGEX.test(id) || !isDatabaseConfigured()) {
+  if (!isAdminSecretPath(slug)) {
     notFound();
   }
 
+  return (
+    <ProtectedAdminLayout secretSegment={slug} activeNav="venues">
+      <VenueDetailLoader slug={slug} id={id} />
+    </ProtectedAdminLayout>
+  );
+}
+
+async function VenueDetailLoader({ slug, id }: { slug: string; id: string }) {
+  if (!UUID_REGEX.test(id) || !isDatabaseConfigured()) {
+    notFound();
+  }
   const db = getDb();
   const [venue] = await db
     .select()
@@ -65,24 +77,7 @@ async function VenueDetailLoader({
         lastScannedAt: p.lastScannedAt,
       }))}
       publicBaseUrl={getPublicBaseUrl()}
+      adminBasePath={`/${slug}`}
     />
-  );
-}
-
-export default function VenueDetailPage(props: {
-  params: Promise<{ id: string }>;
-}) {
-  return (
-    <AdminShell>
-      <Suspense
-        fallback={
-          <div className="bg-carbon index-dashed-void p-12 text-center font-mono text-[12px] text-steel">
-            LOADING VENUE STUDIO...
-          </div>
-        }
-      >
-        <VenueDetailLoader paramsPromise={props.params} />
-      </Suspense>
-    </AdminShell>
   );
 }

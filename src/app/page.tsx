@@ -1,5 +1,4 @@
 import { ArrowRight, Check, QrCode, RefreshCw, Smartphone } from "lucide-react";
-import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import {
   IsometricPlaqueIllustration,
@@ -17,7 +16,7 @@ const STEPS = [
   {
     step: "02. Leave a Review",
     description:
-      "Instant HTTP 307 routing opens Google Reviews, 2GIS, or any landing link with zero friction.",
+      "Instant HTTP 307 routing opens Google Reviews, 2GIS, or any target URL directly.",
     icon: QrCode,
   },
   {
@@ -74,10 +73,10 @@ export default function HomePage() {
               files straight to print.
             </p>
 
-            <Link href="/admin" className="index-pill-btn">
-              <span>Open Admin Studio</span>
+            <a href="#features" className="index-pill-btn">
+              <span>Explore Specs</span>
               <ArrowRight size={14} />
-            </Link>
+            </a>
           </div>
         </section>
 
@@ -97,7 +96,11 @@ export default function HomePage() {
                     className="flex flex-col items-center text-center"
                   >
                     <div className="w-10 h-10 rounded-[50px] bg-void border border-dashed border-graphite flex items-center justify-center mb-4">
-                      <Icon size={18} strokeWidth={1.5} className="text-periwinkle" />
+                      <Icon
+                        size={18}
+                        strokeWidth={1.5}
+                        className="text-periwinkle"
+                      />
                     </div>
                     <h3 className="text-[16px] font-medium tracking-[-0.01em] text-paper mb-2">
                       {item.step}
@@ -199,17 +202,12 @@ export default function HomePage() {
             HTTP 307 ROUTING · NTAG213/215 READY · PDF 1.4 OUTLINES
           </div>
 
-          <div className="flex items-center gap-4">
-            <Link
-              href="/login"
-              className="text-[13px] font-medium text-ash hover:text-paper transition-colors"
-            >
-              Login
-            </Link>
-            <Link href="/admin" className="index-pill-btn text-[12px] py-1.5 px-4">
-              Admin Panel
-            </Link>
-          </div>
+          <a
+            href="mailto:hello@scantap.review"
+            className="font-mono text-[12px] text-ash hover:text-paper transition-colors"
+          >
+            hello@scantap.review
+          </a>
         </div>
       </footer>
     </div>

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { plaques, venues } from "@/db/schema";
-import { guardAdminApi } from "@/lib/admin-api";
+import { requireAdminSession } from "@/lib/admin-api";
 import {
   formatPlaqueCode,
   validatePlaqueCode,
@@ -16,8 +16,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {

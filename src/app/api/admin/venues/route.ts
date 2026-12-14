@@ -2,7 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { plaques, venues } from "@/db/schema";
-import { guardAdminApi } from "@/lib/admin-api";
+import { requireAdminSession } from "@/lib/admin-api";
 import {
   formatPlaqueCode,
   slugify,
@@ -15,9 +15,9 @@ import {
   type PlaqueDesignConfig,
 } from "@/types/plaque";
 
-export async function GET() {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+export async function GET(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   try {
     const db = getDb();
@@ -89,8 +89,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   try {
     const body = (await request.json().catch(() => null)) as {

@@ -2,7 +2,7 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { plaques, venues } from "@/db/schema";
-import { guardAdminApi } from "@/lib/admin-api";
+import { requireAdminSession } from "@/lib/admin-api";
 import { validateSlug, validateTargetUrl } from "@/lib/validation";
 import { mergePlaqueDesign, type PlaqueDesignConfig } from "@/types/plaque";
 
@@ -10,11 +10,11 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {
@@ -62,8 +62,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {
@@ -189,11 +189,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {

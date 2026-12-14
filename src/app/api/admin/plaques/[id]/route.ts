@@ -2,7 +2,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { plaques } from "@/db/schema";
-import { guardAdminApi } from "@/lib/admin-api";
+import { requireAdminSession } from "@/lib/admin-api";
 import { validatePlaqueCode, validateTargetUrl } from "@/lib/validation";
 
 const UUID_REGEX =
@@ -12,8 +12,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {
@@ -98,11 +98,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const denied = await guardAdminApi();
-  if (denied) return denied;
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {

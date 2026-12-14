@@ -1,45 +1,167 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { isDatabaseConfigured } from "@/db";
 import {
-  createSessionToken,
+  checkLockoutStatus,
+  createAdminSession,
+  createDeviceCookieValue,
+  DEVICE_ID_COOKIE,
+  extractClientIp,
+  getAdminSecretPath,
+  getDeviceCookieOptions,
   getSessionCookieOptions,
-  verifyAdminPassword,
+  hashIp,
+  recordFailedLoginAttempt,
+  verifyAdminCredentials,
+  verifySameOriginRequest,
+  verifySignedDeviceCookie,
 } from "@/lib/auth";
 
 export async function POST(request: Request) {
+  if (!getAdminSecretPath()) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (!verifySameOriginRequest(request)) {
+    return NextResponse.json(
+      { error: "CSRF validation failed" },
+      { status: 403 }
+    );
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json(
+      { error: "База данных не настроена на сервере." },
+      { status: 503 }
+    );
+  }
+
   try {
     const body = (await request.json().catch(() => null)) as {
+      username?: unknown;
       password?: unknown;
+      rememberMe?: unknown;
     } | null;
-    const password = typeof body?.password === "string" ? body.password : "";
 
-    if (!password) {
-      return NextResponse.json(
-        { error: "Введите пароль администратора." },
-        { status: 400 }
+    const username = typeof body?.username === "string" ? body.username : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    const rememberMe =
+      typeof body?.rememberMe === "boolean" ? body.rememberMe : true;
+
+    const cookieStore = await cookies();
+    const existingDeviceId = verifySignedDeviceCookie(
+      cookieStore.get(DEVICE_ID_COOKIE)?.value
+    );
+    const device = existingDeviceId
+      ? { deviceId: existingDeviceId, cookieValue: null }
+      : createDeviceCookieValue();
+
+    const attachDeviceCookie = (res: NextResponse) => {
+      if (device.cookieValue) {
+        res.cookies.set({
+          ...getDeviceCookieOptions(request),
+          value: device.cookieValue,
+        });
+      }
+      return res;
+    };
+
+    const ip = extractClientIp(request.headers);
+    const ipHash = hashIp(ip);
+    const userAgent = request.headers.get("user-agent") || "unknown";
+
+    // Check PostgreSQL brute-force lockouts BEFORE checking credentials
+    const currentLock = await checkLockoutStatus({
+      ipHash,
+      deviceId: device.deviceId,
+    });
+
+    if (currentLock.locked) {
+      const res = NextResponse.json(
+        {
+          error: "Слишком много неудачных попыток входа",
+          retryAfterSeconds: currentLock.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(currentLock.retryAfterSeconds),
+            "Cache-Control": "no-store",
+          },
+        }
       );
+      return attachDeviceCookie(res);
     }
 
-    const result = await verifyAdminPassword(password);
-    if (!result.ok) {
-      if (result.reason === "unconfigured") {
+    if (!username.trim() || !password) {
+      const res = NextResponse.json(
+        { error: "Неверные учётные данные" },
+        { status: 401 }
+      );
+      return attachDeviceCookie(res);
+    }
+
+    const credCheck = verifyAdminCredentials(username, password);
+    if (!credCheck.ok) {
+      if (credCheck.reason === "unconfigured") {
         return NextResponse.json(
           {
             error:
-              "Авторизация не настроена на сервере (проверьте ADMIN_PASSWORD и SESSION_SECRET).",
+              "Учётные данные администратора не настроены (проверьте ADMIN_USERNAME, ADMIN_PASSWORD/HASH, ADMIN_SECRET_PATH, SESSION_SECRET).",
           },
           { status: 500 }
         );
       }
-      return NextResponse.json({ error: "Неверный пароль." }, { status: 401 });
+
+      const failResult = await recordFailedLoginAttempt({
+        ipHash,
+        deviceId: device.deviceId,
+        usernameAttempted: username.trim(),
+        userAgent,
+      });
+
+      if (failResult.locked) {
+        const res = NextResponse.json(
+          {
+            error: "Слишком много неудачных попыток входа",
+            retryAfterSeconds: failResult.retryAfterSeconds,
+          },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(failResult.retryAfterSeconds),
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+        return attachDeviceCookie(res);
+      }
+
+      const res = NextResponse.json(
+        { error: "Неверные учётные данные" },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+      return attachDeviceCookie(res);
     }
 
-    const token = await createSessionToken();
-    const response = NextResponse.json({ ok: true });
-    response.cookies.set({
-      ...getSessionCookieOptions(),
-      value: token,
+    const { rawToken, maxAgeSeconds } = await createAdminSession({
+      ip,
+      ipHash,
+      deviceId: device.deviceId,
+      userAgent,
+      username: username.trim(),
+      rememberMe,
     });
-    return response;
+
+    const response = NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+    response.cookies.set({
+      ...getSessionCookieOptions(maxAgeSeconds, request),
+      value: rawToken,
+    });
+    return attachDeviceCookie(response);
   } catch (err) {
     console.error("[auth] Login error:", err);
     return NextResponse.json(

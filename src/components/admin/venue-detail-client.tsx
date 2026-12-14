@@ -44,6 +44,7 @@ interface VenueDetailClientProps {
   initialVenue: VenueDetailData;
   initialPlaques: VenuePlaqueRow[];
   publicBaseUrl: string;
+  adminBasePath: string;
 }
 
 function downloadTextFile(content: string, filename: string, mime: string) {
@@ -62,6 +63,7 @@ export function VenueDetailClient({
   initialVenue,
   initialPlaques,
   publicBaseUrl,
+  adminBasePath,
 }: VenueDetailClientProps) {
   const router = useRouter();
   const [venue, setVenue] = useState<VenueDetailData>(initialVenue);
@@ -330,7 +332,7 @@ export function VenueDetailClient({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-dashed border-graphite">
         <div>
           <Link
-            href="/admin"
+            href={adminBasePath}
             className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-steel hover:text-paper mb-2"
           >
             <ArrowLeft size={13} />

@@ -2,6 +2,16 @@ export const RESERVED_SLUGS = new Set([
   "admin",
   "login",
   "logout",
+  "dashboard",
+  "wp-admin",
+  "wp-login",
+  "wp-login.php",
+  "administrator",
+  "panel",
+  "cms",
+  "signin",
+  "signup",
+  "auth",
   "api",
   "_next",
   "favicon.ico",
@@ -16,6 +26,7 @@ export const RESERVED_SLUGS = new Set([
   "editor",
   "plaques",
   "venues",
+  "security",
   "preview",
   "print",
   "nfc",
@@ -88,7 +99,9 @@ export function slugify(input: string): string {
     .slice(0, 64);
 }
 
-export function validateSlug(slug: string): { ok: true; value: string } | { ok: false; error: string } {
+export function validateSlug(
+  slug: string
+): { ok: true; value: string } | { ok: false; error: string } {
   const normalized = slug.trim().toLowerCase();
   if (!normalized) {
     return { ok: false, error: "Slug не может быть пустым." };
@@ -99,16 +112,20 @@ export function validateSlug(slug: string): { ok: true; value: string } | { ok: 
   if (!SLUG_REGEX.test(normalized)) {
     return {
       ok: false,
-      error: "Slug может содержать только строчные латинские буквы, цифры и дефис (без пробелов).",
+      error:
+        "Slug может содержать только строчные латинские буквы, цифры и дефис (без пробелов).",
     };
   }
-  if (RESERVED_SLUGS.has(normalized)) {
+  const secretAdminSlug = process.env.ADMIN_SECRET_PATH?.trim().toLowerCase();
+  if (RESERVED_SLUGS.has(normalized) || (secretAdminSlug && normalized === secretAdminSlug)) {
     return { ok: false, error: `Путь "${normalized}" зарезервирован системой.` };
   }
   return { ok: true, value: normalized };
 }
 
-export function validatePlaqueCode(code: string): { ok: true; value: string } | { ok: false; error: string } {
+export function validatePlaqueCode(
+  code: string
+): { ok: true; value: string } | { ok: false; error: string } {
   const normalized = code.trim().toLowerCase();
   if (!normalized) {
     return { ok: false, error: "Код таблички не может быть пустым." };
@@ -125,7 +142,9 @@ export function validatePlaqueCode(code: string): { ok: true; value: string } | 
   return { ok: true, value: normalized };
 }
 
-export function validateTargetUrl(url: string): { ok: true; value: string } | { ok: false; error: string } {
+export function validateTargetUrl(
+  url: string
+): { ok: true; value: string } | { ok: false; error: string } {
   const trimmed = url.trim();
   if (!trimmed) {
     return { ok: false, error: "Укажите целевую ссылку." };
@@ -133,11 +152,17 @@ export function validateTargetUrl(url: string): { ok: true; value: string } | { 
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return { ok: false, error: "Ссылка должна начинаться с http:// или https://" };
+      return {
+        ok: false,
+        error: "Ссылка должна начинаться с http:// или https://",
+      };
     }
     return { ok: true, value: parsed.toString() };
   } catch {
-    return { ok: false, error: "Некорректный URL. Убедитесь, что указан протокол https://..." };
+    return {
+      ok: false,
+      error: "Некорректный URL. Убедитесь, что указан протокол https://...",
+    };
   }
 }
 

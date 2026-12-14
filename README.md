@@ -4,7 +4,7 @@
 
 ## Стек
 
-- **Framework:** Next.js 16 (App Router, TypeScript)
+- **Framework:** Next.js 16 (App Router, TypeScript, чистый Node.js SSR без `middleware.ts`/`proxy.ts`)
 - **Стили:** Tailwind CSS v4 (дизайн-система Index)
 - **База данных:** PostgreSQL (Neon / Vercel Marketplace Postgres / Supabase / Prisma Postgres) + Drizzle ORM
 - **Векторный экспорт:** `qrcode` (чистые векторные пути), `opentype.js` (шрифты в кривые / Outlines), `pdf-lib` (PDF 1.4 в миллиметрах), `jszip` (массовый экспорт и раскладка на лист)
@@ -13,12 +13,21 @@
 
 Скопируйте `.env.example` в `.env.local` для локальной разработки и добавьте те же переменные в настройках проекта на Vercel (**Settings → Environment Variables**):
 
-| Переменная | Назначение |
-| --- | --- |
-| `DATABASE_URL` | Строка подключения к PostgreSQL (Neon, Supabase, Prisma Postgres). При необходимости также поддерживается `DATABASE_URL_POOLED`. |
-| `ADMIN_PASSWORD` | Пароль для входа в админ-панель `/login`. |
-| `SESSION_SECRET` | Случайная строка (от 32 символов) для подписи HTTP-only cookie сессии. Генерация: `openssl rand -hex 32`. |
-| `NEXT_PUBLIC_SITE_URL` | Канонический домен для генерации QR/NFC-ссылок (по умолчанию `https://scantap.review`). |
+| Переменная | Обязательна | Назначение |
+| --- | --- | --- |
+| `DATABASE_URL` | Да | Строка подключения к PostgreSQL (Neon, Supabase, Prisma Postgres). При наличии также поддерживается `DATABASE_URL_POOLED`. |
+| `ADMIN_SECRET_PATH` | Да | Секретный URL-префикс админ-панели (например, `studio-k9x4m2p8q7v1z5`). Без этой переменной админ-панель и вход полностью отключены (`404`). |
+| `ADMIN_USERNAME` | Да | Логин (никнейм) администратора для входа на `/${ADMIN_SECRET_PATH}/login`. |
+| `ADMIN_PASSWORD` | Да* | Пароль администратора (*если не задан `ADMIN_PASSWORD_HASH`). |
+| `ADMIN_PASSWORD_HASH` | Нет | Опциональный `scrypt`-хеш пароля формата `scrypt:<salt>:<hex>`. Если задан, используется вместо `ADMIN_PASSWORD`. |
+| `SESSION_SECRET` | Да | Случайная строка (от 32 символов) для подписи `HttpOnly` cookie устройства и крипто-хэширования IP. Генерация: `openssl rand -hex 32`. |
+| `NEXT_PUBLIC_SITE_URL` | Нет | Канонический домен для генерации QR/NFC-ссылок (по умолчанию `https://scantap.review`). |
+
+Генерация `ADMIN_PASSWORD_HASH`:
+
+```bash
+node -e "const c=require('crypto'),s=c.randomBytes(16).toString('hex');console.log('scrypt:'+s+':'+c.scryptSync(process.argv[1],s,64).toString('hex'))" "ваш-сложный-пароль"
+```
 
 > **Важно:** никогда не добавляйте реальные пароли, токены или `.env*` файлы в Git.
 
@@ -30,9 +39,9 @@
 npm install
 ```
 
-2. Создайте `.env.local` на основе `.env.example` и укажите `DATABASE_URL`, `ADMIN_PASSWORD`, `SESSION_SECRET`.
+2. Создайте `.env.local` на основе `.env.example` и укажите все переменные.
 
-3. Примените схему базы данных к PostgreSQL:
+3. Примените схему базы данных к PostgreSQL (создадутся `venues`, `plaques`, `auth_lockouts`, `auth_audit_logs`, `admin_sessions`):
 
 ```bash
 # Быстрое применение схемы через drizzle-kit:
@@ -50,21 +59,18 @@ npm run dev
 
 ## Деплой на Vercel
 
-1. Подключите GitHub-репозиторий `cernaloid-ux/scantap.review` к новому проекту в Vercel (ветка `main` деплоится автоматически при каждом `git push origin main`).
-2. Подключите базу данных PostgreSQL (например, **Neon Postgres** из Vercel Marketplace) — Vercel автоматически добавит `DATABASE_URL`.
-3. Добавьте переменные `ADMIN_PASSWORD`, `SESSION_SECRET` и `NEXT_PUBLIC_SITE_URL=https://scantap.review`.
-4. После первого подключения базы выполните миграцию:
+1. Подключите GitHub-репозиторий `cernaloid-ux/scantap.review` к проекту в Vercel (Framework Preset: `Next.js`, Root Directory: `.`).
+2. Подключите PostgreSQL (например, **Neon Postgres** из Vercel Marketplace) — Vercel автоматически добавит `DATABASE_URL`.
+3. В **Environment Variables** добавьте `ADMIN_SECRET_PATH`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (или `ADMIN_PASSWORD_HASH`), `SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL=https://scantap.review`.
+4. Выполните миграцию схемы БД (`npm run db:push` или `npm run db:migrate`).
 
-```bash
-vercel env pull .env.local
-npx dotenv -e .env.local -- npm run db:push
-```
+## Маршруты и безопасность
 
-## Основные маршруты
-
-- `/` — лендинг сервиса `scantap.review`
-- `/login` — вход в панель администратора
-- `/admin` — список заведений, статистика, создание партий QR/NFC (1–100 шт.)
-- `/admin/venues/[id]` — настройки заведения, мгновенная смена `targetUrl`, таблица уникальных кодов, экспорт ссылок для NFC (`.TXT` / `.CSV`) и встроенный векторный редактор
-- `/admin/editor` — автономный конструктор табличек и экспорт в PDF 1.4 / SVG 1.1 / PNG 300 DPI / ZIP / раскладку на печатный лист (A4, A3, SRA3)
+- `/` — публичный лендинг `scantap.review` (без каких-либо ссылок или упоминаний админ-панели)
+- `/admin`, `/login`, `/dashboard`, `/wp-admin` — всегда возвращают **404**
+- `/${ADMIN_SECRET_PATH}/login` — скрытая страница входа (никнейм + пароль, защита от брутфорса в PostgreSQL: 3 ошибки → 15 мин, 6 → 2 часа, 9+ → 24 часа, HTTP `429` + `Retry-After`)
+- `/${ADMIN_SECRET_PATH}` — список заведений и создание партий QR/NFC
+- `/${ADMIN_SECRET_PATH}/venues/[id]` — настройки заведения, ссылки для NFC и встроенный редактор таблички
+- `/${ADMIN_SECRET_PATH}/editor` — автономный векторный конструктор
+- `/${ADMIN_SECRET_PATH}/security` — активные сессии (отзыв всех остальных сессий), текущие блокировки и журнал попыток входа
 - `GET /[slug]` и `GET /[slug]/[code]` — быстрый HTTP `307 Temporary Redirect` без кэширования с атомарным подсчётом сканирований

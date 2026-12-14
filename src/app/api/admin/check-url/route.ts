@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-api";
 import { validateTargetUrl } from "@/lib/validation";
 
 function isBlockedHostname(hostname: string): boolean {
@@ -33,10 +33,8 @@ function isBlockedHostname(hostname: string): boolean {
 }
 
 export async function POST(request: Request) {
-  const authed = await isAdminAuthenticated();
-  if (!authed) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
 
   const body = (await request.json().catch(() => null)) as {
     url?: unknown;

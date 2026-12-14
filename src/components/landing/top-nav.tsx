@@ -43,15 +43,9 @@ export function TopNav() {
         </nav>
 
         <div className="flex items-center gap-4">
-          <Link
-            href="/admin"
-            className="text-[14px] font-medium text-paper hover:text-ash transition-colors px-2 py-1 rounded-[6px]"
-          >
-            Admin
-          </Link>
-          <Link href="/admin" className="index-pill-btn">
+          <a href="#how-it-works" className="index-pill-btn">
             Order Plaques
-          </Link>
+          </a>
         </div>
       </div>
     </header>

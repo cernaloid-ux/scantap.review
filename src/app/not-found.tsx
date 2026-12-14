@@ -14,12 +14,9 @@ export default function NotFoundPage() {
           Запрошенный адрес не существует в системе{" "}
           <span className="font-mono text-paper">scantap.review</span>.
         </p>
-        <div className="flex justify-center gap-3">
+        <div className="flex justify-center">
           <Link href="/" className="index-pill-btn">
             На главную
-          </Link>
-          <Link href="/admin" className="index-pill-btn-muted">
-            Панель управления
           </Link>
         </div>
         <div className="mt-8 flex justify-center">

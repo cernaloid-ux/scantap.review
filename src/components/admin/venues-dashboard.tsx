@@ -41,11 +41,13 @@ export interface VenueSummaryItem {
 interface VenuesDashboardProps {
   initialVenues: VenueSummaryItem[];
   publicBaseUrl: string;
+  adminBasePath: string;
 }
 
 export function VenuesDashboard({
   initialVenues,
   publicBaseUrl,
+  adminBasePath,
 }: VenuesDashboardProps) {
   const router = useRouter();
   const [venuesList, setVenuesList] = useState<VenueSummaryItem[]>(initialVenues);
@@ -176,7 +178,7 @@ export function VenuesDashboard({
         return;
       }
 
-      router.push(`/admin/venues/${data.venue.id}`);
+      router.push(`${adminBasePath}/venues/${data.venue.id}`);
       router.refresh();
     } catch {
       setCreateError("Сетевая ошибка при создании заведения.");
@@ -552,7 +554,7 @@ export function VenuesDashboard({
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Link
-                      href={`/admin/venues/${venue.id}`}
+                      href={`${adminBasePath}/venues/${venue.id}`}
                       className="text-[18px] font-bold tracking-[-0.01em] text-paper hover:text-periwinkle transition-colors"
                     >
                       {venue.name}
@@ -632,7 +634,7 @@ export function VenuesDashboard({
 
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/admin/venues/${venue.id}`}
+                      href={`${adminBasePath}/venues/${venue.id}`}
                       className="index-pill-btn text-[12px] py-1.5 px-4"
                     >
                       Открыть / Дизайн
