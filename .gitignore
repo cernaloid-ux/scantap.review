@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# raw staging media (optimized webp assets are in public/images/optimized)
+/media/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
