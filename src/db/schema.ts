@@ -104,6 +104,25 @@ export const adminSessions = pgTable(
   (table) => [index("admin_sessions_expires_idx").on(table.expiresAt)]
 );
 
+export type OrderLeadStatus = "new" | "in_progress" | "done";
+
+export const orderLeads = pgTable(
+  "order_leads",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    venueName: text("venue_name").notNull(),
+    contact: text("contact").notNull(),
+    quantity: text("quantity").notNull(),
+    comment: text("comment"),
+    status: text("status").$type<OrderLeadStatus>().default("new").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("order_leads_created_idx").on(table.createdAt)]
+);
+
 export const venuesRelations = relations(venues, ({ many }) => ({
   plaques: many(plaques),
 }));
@@ -122,3 +141,4 @@ export type NewPlaqueRecord = typeof plaques.$inferInsert;
 export type AuthLockoutRecord = typeof authLockouts.$inferSelect;
 export type AuthAuditLogRecord = typeof authAuditLogs.$inferSelect;
 export type AdminSessionRecord = typeof adminSessions.$inferSelect;
+export type OrderLeadRecord = typeof orderLeads.$inferSelect;

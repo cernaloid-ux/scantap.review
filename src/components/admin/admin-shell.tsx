@@ -2,6 +2,7 @@
 
 import {
   ExternalLink,
+  Inbox,
   LayoutGrid,
   LogOut,
   PenTool,
@@ -19,7 +20,7 @@ export function AdminShell({
 }: {
   children: React.ReactNode;
   basePath: string;
-  activeNav?: "venues" | "editor" | "security";
+  activeNav?: "venues" | "leads" | "editor" | "security";
 }) {
   const router = useRouter();
 
@@ -35,6 +36,12 @@ export function AdminShell({
       href: basePath,
       label: "Заведения",
       icon: LayoutGrid,
+    },
+    {
+      id: "leads" as const,
+      href: `${basePath}/leads`,
+      label: "Заявки",
+      icon: Inbox,
     },
     {
       id: "editor" as const,

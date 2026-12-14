@@ -1,13 +1,20 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { LeadsConsole } from "@/components/admin/leads-console";
 import { LoginForm } from "@/components/admin/login-form";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
 import { SecurityConsole } from "@/components/admin/security-console";
 import { PlaqueEditor } from "@/components/editor/plaque-editor";
 import { RedirectStubView } from "@/components/redirect-stub";
 import { getDb, isDatabaseConfigured } from "@/db";
-import { adminSessions, authAuditLogs, authLockouts, venues } from "@/db/schema";
+import {
+  adminSessions,
+  authAuditLogs,
+  authLockouts,
+  orderLeads,
+  venues,
+} from "@/db/schema";
 import { getActiveAdminSession, isAdminSecretPath } from "@/lib/auth";
 import { getPublicBaseUrl, RESERVED_SLUGS } from "@/lib/validation";
 
@@ -74,6 +81,14 @@ export default async function DynamicSlugCodePage(props: {
       );
     }
 
+    if (lowerCode === "leads") {
+      return (
+        <ProtectedAdminLayout secretSegment={slug} activeNav="leads">
+          <LeadsPageContent />
+        </ProtectedAdminLayout>
+      );
+    }
+
     notFound();
   }
 
@@ -84,7 +99,8 @@ export default async function DynamicSlugCodePage(props: {
     RESERVED_SLUGS.has(lowerSlug) ||
     lowerCode === "login" ||
     lowerCode === "editor" ||
-    lowerCode === "security"
+    lowerCode === "security" ||
+    lowerCode === "leads"
   ) {
     notFound();
   }
@@ -229,6 +245,36 @@ async function SecurityPageContent() {
           lockoutLevel: l.lockoutLevel,
           lastAttemptAt: l.lastAttemptAt.toISOString(),
         }))}
+    />
+  );
+}
+
+async function LeadsPageContent() {
+  if (!isDatabaseConfigured()) {
+    return (
+      <div className="bg-carbon index-dashed-void p-8 font-mono text-[12px] text-steel">
+        База данных не настроена (DATABASE_URL).
+      </div>
+    );
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(orderLeads)
+    .orderBy(desc(orderLeads.createdAt));
+
+  return (
+    <LeadsConsole
+      initialLeads={rows.map((r) => ({
+        id: r.id,
+        venueName: r.venueName,
+        contact: r.contact,
+        quantity: r.quantity,
+        comment: r.comment,
+        status: r.status,
+        createdAt: r.createdAt.toISOString(),
+      }))}
     />
   );
 }

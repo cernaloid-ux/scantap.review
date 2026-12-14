@@ -27,6 +27,8 @@ export const RESERVED_SLUGS = new Set([
   "plaques",
   "venues",
   "security",
+  "leads",
+  "order",
   "preview",
   "print",
   "nfc",

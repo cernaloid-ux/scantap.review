@@ -193,8 +193,13 @@ body {
 
 .index-display {
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.06;
   letter-spacing: -0.04em;
+}
+
+.index-drafting-grid {
+  background-image: radial-gradient(#343434 0.85px, transparent 0.85px);
+  background-size: 20px 20px;
 }
 
 .index-heading {
