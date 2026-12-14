@@ -95,12 +95,20 @@ export function buildPlaqueSvgString(
       );
     } else if (item.kind === "svg-logo") {
       const vb = item.parsed.viewBox;
-      const scaleX = item.widthMm / vb.width;
-      const scaleY = item.heightMm / vb.height;
-      const tx = item.xMm - vb.x * scaleX;
-      const ty = item.yMm - vb.y * scaleY;
+      const uniformScale = Math.min(
+        item.widthMm / vb.width,
+        item.heightMm / vb.height
+      );
+      const tx =
+        item.xMm +
+        (item.widthMm - vb.width * uniformScale) / 2 -
+        vb.x * uniformScale;
+      const ty =
+        item.yMm +
+        (item.heightMm - vb.height * uniformScale) / 2 -
+        vb.y * uniformScale;
       bodyParts.push(
-        `  <g id="ClientLogo" transform="translate(${fmt(tx)}, ${fmt(ty)}) scale(${fmt(scaleX)}, ${fmt(scaleY)})">${item.parsed.innerMarkup}</g>`
+        `  <g id="ClientLogo" transform="translate(${fmt(tx)}, ${fmt(ty)}) scale(${fmt(uniformScale)})">${item.parsed.innerMarkup}</g>`
       );
     }
   }

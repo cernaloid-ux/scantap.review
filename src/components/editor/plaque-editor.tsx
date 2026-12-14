@@ -3,6 +3,7 @@
 import {
   AlignCenter,
   AlignLeft,
+  AlignRight,
   Check,
   Download,
   Eye,
@@ -12,13 +13,19 @@ import {
   Grid3X3,
   Image as ImageIcon,
   Layers,
+  LayoutTemplate,
+  Maximize2,
   Palette,
   QrCode,
+  RotateCcw,
   Ruler,
   Save,
+  Scissors,
+  SlidersHorizontal,
   Trash2,
   Type,
   Upload,
+  X,
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -39,12 +46,18 @@ import {
 import { parseAndSanitizeSvgLogo } from "@/lib/prepress/svg-sanitize";
 import { formatPlaqueCode } from "@/lib/validation";
 import {
-  DEFAULT_PLAQUE_DESIGN,
+  DEFAULT_ELEMENT_OFFSETS_Y,
   PLAQUE_FORMAT_PRESETS,
+  PLAQUE_TEMPLATES,
   PLAQUE_THEME_PRESETS,
+  mergePlaqueDesign,
   type BrandCornerPosition,
+  type PlaqueAlignment,
   type PlaqueDesignConfig,
+  type PlaqueElementAlignments,
+  type PlaqueElementOffsetsY,
   type PlaqueLayoutPreset,
+  type PlaqueTemplatePreset,
   type PlaqueThemePreset,
 } from "@/types/plaque";
 import { PlaquePreview } from "./plaque-preview";
@@ -66,15 +79,33 @@ interface PlaqueEditorProps {
   onSaved?: (design: PlaqueDesignConfig) => void;
 }
 
-type EditorTab = "format" | "colors" | "text" | "logo" | "export";
+type EditorTab =
+  | "templates"
+  | "format"
+  | "colors"
+  | "text"
+  | "logo"
+  | "layout"
+  | "export";
 
 const TABS: { id: EditorTab; label: string; icon: React.ReactNode }[] = [
+  { id: "templates", label: "Шаблон", icon: <LayoutTemplate size={14} /> },
   { id: "format", label: "Формат", icon: <Ruler size={14} /> },
   { id: "colors", label: "Цвета", icon: <Palette size={14} /> },
   { id: "text", label: "Текст", icon: <Type size={14} /> },
   { id: "logo", label: "Лого", icon: <Upload size={14} /> },
+  { id: "layout", label: "Макет", icon: <SlidersHorizontal size={14} /> },
   { id: "export", label: "Экспорт", icon: <Download size={14} /> },
 ];
+
+function isDarkHex(hex: string): boolean {
+  const normalized = hex.replace("#", "").trim();
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return false;
+  const r = parseInt(normalized.slice(0, 2), 16);
+  const g = parseInt(normalized.slice(2, 4), 16);
+  const b = parseInt(normalized.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -140,7 +171,7 @@ function ToggleRow({
         {hint ? <div className="text-[11px] text-steel">{hint}</div> : null}
       </div>
       <span
-        className={`w-9 h-5 rounded-full border flex items-center px-0.5 transition-colors ${
+        className={`w-9 h-5 rounded-full border flex items-center px-0.5 shrink-0 transition-colors ${
           checked
             ? "border-paper bg-paper justify-end"
             : "border-graphite bg-carbon justify-start"
@@ -156,6 +187,158 @@ function ToggleRow({
   );
 }
 
+function AlignmentPicker({
+  value,
+  onChange,
+}: {
+  value: PlaqueAlignment;
+  onChange: (next: PlaqueAlignment) => void;
+}) {
+  const options: { id: PlaqueAlignment; label: string; icon: React.ReactNode }[] = [
+    { id: "left", label: "Слева", icon: <AlignLeft size={13} /> },
+    { id: "center", label: "Центр", icon: <AlignCenter size={13} /> },
+    { id: "right", label: "Справа", icon: <AlignRight size={13} /> },
+  ];
+  return (
+    <div className="grid grid-cols-3 gap-1.5">
+      {options.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`flex items-center justify-center gap-1 py-1.5 border border-dashed text-[11px] cursor-pointer ${
+            value === opt.id
+              ? "border-paper bg-carbon text-paper"
+              : "border-graphite bg-void text-ash hover:border-steel"
+          }`}
+        >
+          {opt.icon}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RangeSliderRow({
+  label,
+  displayValue,
+  min,
+  max,
+  step,
+  value,
+  onChange,
+}: {
+  label: string;
+  displayValue: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div>
+      <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
+        <span>{label}</span>
+        <span className="text-ash">{displayValue}</span>
+      </label>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-periwinkle"
+      />
+    </div>
+  );
+}
+
+function ElementLayoutCard({
+  title,
+  enabled,
+  onToggle,
+  alignment,
+  onAlignChange,
+  sizeLabel,
+  sizeDisplay,
+  sizeValue,
+  sizeMin,
+  sizeMax,
+  sizeStep,
+  onSizeChange,
+  offsetY,
+  onOffsetChange,
+  extra,
+}: {
+  title: string;
+  enabled?: boolean;
+  onToggle?: (next: boolean) => void;
+  alignment?: PlaqueAlignment;
+  onAlignChange?: (next: PlaqueAlignment) => void;
+  sizeLabel: string;
+  sizeDisplay: string;
+  sizeValue: number;
+  sizeMin: number;
+  sizeMax: number;
+  sizeStep: number;
+  onSizeChange: (next: number) => void;
+  offsetY: number;
+  onOffsetChange: (next: number) => void;
+  extra?: React.ReactNode;
+}) {
+  return (
+    <div className="border border-dashed border-graphite bg-void p-3 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-paper">
+          {title}
+        </span>
+        {typeof enabled === "boolean" && onToggle ? (
+          <button
+            type="button"
+            onClick={() => onToggle(!enabled)}
+            className={`px-2 py-0.5 font-mono text-[10px] uppercase border border-dashed cursor-pointer ${
+              enabled
+                ? "border-periwinkle text-periwinkle"
+                : "border-graphite text-steel"
+            }`}
+          >
+            {enabled ? "ВКЛ" : "ВЫКЛ"}
+          </button>
+        ) : null}
+      </div>
+
+      {extra}
+
+      {alignment && onAlignChange ? (
+        <AlignmentPicker value={alignment} onChange={onAlignChange} />
+      ) : null}
+
+      <RangeSliderRow
+        label={sizeLabel}
+        displayValue={sizeDisplay}
+        min={sizeMin}
+        max={sizeMax}
+        step={sizeStep}
+        value={sizeValue}
+        onChange={onSizeChange}
+      />
+
+      <RangeSliderRow
+        label="Сдвиг по Y (мм)"
+        displayValue={`${offsetY > 0 ? "+" : ""}${offsetY.toFixed(1)} мм`}
+        min={-20}
+        max={20}
+        step={0.5}
+        value={offsetY}
+        onChange={onOffsetChange}
+      />
+    </div>
+  );
+}
+
 export function PlaqueEditor({
   venueId,
   venueName,
@@ -167,13 +350,20 @@ export function PlaqueEditor({
   sharedQuantity = 1,
   onSaved,
 }: PlaqueEditorProps) {
-  const [design, setDesign] = useState<PlaqueDesignConfig>(
-    initialDesign ?? DEFAULT_PLAQUE_DESIGN
+  const [design, setDesign] = useState<PlaqueDesignConfig>(() =>
+    mergePlaqueDesign(initialDesign)
+  );
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify(mergePlaqueDesign(initialDesign))
   );
   const [fonts, setFonts] = useState<PrepressFontSet | null>(null);
-  const [activeTab, setActiveTab] = useState<EditorTab>("format");
-  const [showGuides, setShowGuides] = useState(true);
-  const [showGrid, setShowGrid] = useState(true);
+  const [activeTab, setActiveTab] = useState<EditorTab>("templates");
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+
+  const [showCenterGrid, setShowCenterGrid] = useState(true);
+  const [showPrintOverlay, setShowPrintOverlay] = useState(false);
+  const [showRuler, setShowRuler] = useState(true);
+  const [isFullscreenPreview, setIsFullscreenPreview] = useState(false);
   const [zoom, setZoom] = useState(1);
 
   const [selectedCode, setSelectedCode] = useState<string>(
@@ -203,6 +393,9 @@ export function PlaqueEditor({
       mounted = false;
     };
   }, []);
+
+  const currentSnapshot = useMemo(() => JSON.stringify(design), [design]);
+  const hasUnsavedChanges = Boolean(venueId) && currentSnapshot !== savedSnapshot;
 
   const effectiveItems: EditorPlaqueItem[] = useMemo(() => {
     if (venueId && plaques.length > 0) {
@@ -245,7 +438,14 @@ export function PlaqueEditor({
     const grid = computeImpositionGrid(pageW, pageH, sheetPreset, 5, cellGapMm);
     const totalSheets = Math.ceil(effectiveItems.length / grid.perSheet);
     return { ...grid, totalSheets };
-  }, [design.widthMm, design.heightMm, design.bleedMm, sheetPreset, cellGapMm, effectiveItems.length]);
+  }, [
+    design.widthMm,
+    design.heightMm,
+    design.bleedMm,
+    sheetPreset,
+    cellGapMm,
+    effectiveItems.length,
+  ]);
 
   function updateDesign<K extends keyof PlaqueDesignConfig>(
     key: K,
@@ -254,11 +454,79 @@ export function PlaqueEditor({
     setDesign((prev) => ({ ...prev, [key]: value }));
   }
 
+  function updateElementAlignment<K extends keyof PlaqueElementAlignments>(
+    key: K,
+    value: PlaqueAlignment
+  ) {
+    setDesign((prev) => ({
+      ...prev,
+      elementAlignments: { ...prev.elementAlignments, [key]: value },
+    }));
+  }
+
+  function updateElementOffset<K extends keyof PlaqueElementOffsetsY>(
+    key: K,
+    value: number
+  ) {
+    setDesign((prev) => ({
+      ...prev,
+      elementOffsetsY: { ...prev.elementOffsetsY, [key]: value },
+    }));
+  }
+
+  function toggleQuietZoneBg(enabled: boolean) {
+    setDesign((prev) => {
+      let nextQrColor = prev.qrColor;
+      if (enabled && !isDarkHex(prev.qrQuietZoneColor) && !isDarkHex(prev.qrColor)) {
+        nextQrColor = "#000000";
+      } else if (
+        !enabled &&
+        isDarkHex(prev.backgroundColor) &&
+        isDarkHex(prev.qrColor)
+      ) {
+        nextQrColor = "#FFFFFF";
+      }
+      return {
+        ...prev,
+        qrQuietZoneBg: enabled,
+        qrColor: nextQrColor,
+      };
+    });
+  }
+
   function applyThemePreset(preset: PlaqueThemePreset) {
+    setActiveTemplateId(null);
     setDesign((prev) => ({
       ...prev,
       themePreset: preset,
       ...PLAQUE_THEME_PRESETS[preset],
+    }));
+  }
+
+  function applyTemplatePreset(template: PlaqueTemplatePreset) {
+    setActiveTemplateId(template.id);
+    setDesign((prev) => ({
+      ...prev,
+      ...template.patch,
+      elementAlignments: {},
+      elementOffsetsY: { ...DEFAULT_ELEMENT_OFFSETS_Y },
+      badgeScale: 1,
+      headlineScale: 1,
+      subtitleScale: 1,
+      brandScale: 1,
+    }));
+  }
+
+  function resetLayoutReflow() {
+    setDesign((prev) => ({
+      ...prev,
+      alignment: "center",
+      elementAlignments: {},
+      elementOffsetsY: { ...DEFAULT_ELEMENT_OFFSETS_Y },
+      badgeScale: 1,
+      headlineScale: 1,
+      subtitleScale: 1,
+      brandScale: 1,
     }));
   }
 
@@ -349,6 +617,7 @@ export function PlaqueEditor({
         const err = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(err.error || "Не удалось сохранить макет.");
       }
+      setSavedSnapshot(currentSnapshot);
       setSaveMessage("Макет сохранён в карточке заведения");
       onSaved?.(design);
       setTimeout(() => setSaveMessage(null), 3500);
@@ -419,7 +688,10 @@ export function PlaqueEditor({
         plaqueNumber: activePreviewItem.code,
         dpi: 300,
       });
-      triggerDownload(blob, `${filePrefix}-${activePreviewItem.code}-300dpi.png`);
+      triggerDownload(
+        blob,
+        `${filePrefix}-${activePreviewItem.code}-300dpi.png`
+      );
       setExportStatus("PNG 300 DPI скачан.");
     } catch (err) {
       setExportStatus(
@@ -446,7 +718,7 @@ export function PlaqueEditor({
     const dataUrl = await buildStandaloneQrPngDataUrl(
       activePreviewItem.url,
       design.qrColor,
-      design.backgroundColor,
+      design.qrQuietZoneBg ? design.qrQuietZoneColor : design.backgroundColor,
       1200
     );
     const res = await fetch(dataUrl);
@@ -456,7 +728,9 @@ export function PlaqueEditor({
   }
 
   async function handleDownloadBatchZip(format: "pdf" | "svg") {
-    setExportStatus(`Сборка ZIP (${effectiveItems.length} файлов ${format.toUpperCase()})...`);
+    setExportStatus(
+      `Сборка ZIP (${effectiveItems.length} файлов ${format.toUpperCase()})...`
+    );
     try {
       const loaded = await ensureFonts();
       const blob = await buildBatchZipBlob(
@@ -469,14 +743,18 @@ export function PlaqueEditor({
         format,
         filePrefix,
         (done, total) => {
-          setExportStatus(`Генерация ${format.toUpperCase()}: ${done} / ${total}...`);
+          setExportStatus(
+            `Генерация ${format.toUpperCase()}: ${done} / ${total}...`
+          );
         }
       );
       triggerDownload(
         blob,
         `${filePrefix}-batch-${effectiveItems.length}-${format}.zip`
       );
-      setExportStatus(`ZIP-архив (${effectiveItems.length} ${format.toUpperCase()}) скачан.`);
+      setExportStatus(
+        `ZIP-архив (${effectiveItems.length} ${format.toUpperCase()}) скачан.`
+      );
     } catch (err) {
       setExportStatus(
         err instanceof Error ? err.message : "Ошибка пакетного экспорта."
@@ -528,6 +806,17 @@ export function PlaqueEditor({
               {venueName}
             </span>
           ) : null}
+          {venueId ? (
+            <span
+              className={`border border-dashed px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${
+                hasUnsavedChanges
+                  ? "border-periwinkle text-periwinkle"
+                  : "border-graphite text-ash"
+              }`}
+            >
+              {hasUnsavedChanges ? "Есть несохранённые изменения" : "Сохранено"}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -551,7 +840,9 @@ export function PlaqueEditor({
               type="button"
               onClick={handleSaveToVenue}
               disabled={saving}
-              className="index-pill-btn text-[12px] py-1.5 px-4"
+              className={`index-pill-btn text-[12px] py-1.5 px-4 ${
+                hasUnsavedChanges ? "border-paper" : "opacity-90"
+              }`}
             >
               <Save size={13} />
               <span>{saving ? "Сохранение..." : "Сохранить макет"}</span>
@@ -569,21 +860,41 @@ export function PlaqueEditor({
 
       {/* Mobile Sticky Compact Preview */}
       <div className="lg:hidden sticky top-0 z-20 bg-void/95 border-b border-dashed border-graphite p-3">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
             LIVE · {design.widthMm}×{design.heightMm} MM
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setShowGuides((v) => !v)}
-              className={`px-2 py-0.5 font-mono text-[10px] border border-dashed ${
-                showGuides
+              onClick={() => setShowCenterGrid((v) => !v)}
+              className={`px-2 py-0.5 font-mono text-[10px] border border-dashed cursor-pointer ${
+                showCenterGrid
                   ? "border-periwinkle text-paper"
                   : "border-graphite text-steel"
               }`}
             >
-              GUIDES
+              ОСИ
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrintOverlay((v) => !v)}
+              className={`px-2 py-0.5 font-mono text-[10px] border border-dashed cursor-pointer ${
+                showPrintOverlay
+                  ? "border-periwinkle text-paper"
+                  : "border-graphite text-steel"
+              }`}
+            >
+              РЕЗ
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullscreenPreview(true)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] border border-dashed border-paper text-paper cursor-pointer"
+              title="Развернуть для теста сканирования"
+            >
+              <Maximize2 size={11} />
+              <span>QR</span>
             </button>
           </div>
         </div>
@@ -593,8 +904,9 @@ export function PlaqueEditor({
             fonts={fonts}
             url={activePreviewItem.url}
             plaqueNumber={activePreviewItem.code}
-            showGuides={showGuides}
+            showGuides={showCenterGrid}
             showGrid={false}
+            showPrintOverlay={showPrintOverlay}
             compact
           />
         </div>
@@ -604,8 +916,8 @@ export function PlaqueEditor({
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Left Control Column */}
         <div className="lg:col-span-5 xl:col-span-5 border-b lg:border-b-0 lg:border-r border-dashed border-void bg-carbon flex flex-col">
-          {/* Tabs */}
-          <div className="grid grid-cols-5 border-b border-dashed border-void bg-void/50">
+          {/* Horizontal Scrollable 7 Tabs */}
+          <div className="flex overflow-x-auto border-b border-dashed border-void bg-void/50">
             {TABS.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -613,7 +925,7 @@ export function PlaqueEditor({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-1 text-[11px] font-medium transition-colors cursor-pointer border-b-2 ${
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 shrink-0 whitespace-nowrap text-[11px] font-medium transition-colors cursor-pointer border-b-2 ${
                     active
                       ? "border-periwinkle text-paper bg-carbon"
                       : "border-transparent text-steel hover:text-paper"
@@ -629,7 +941,64 @@ export function PlaqueEditor({
           </div>
 
           {/* Tab Panel Content */}
-          <div className="p-4 sm:p-5 space-y-5 overflow-y-auto lg:max-h-[680px]">
+          <div className="p-4 sm:p-5 space-y-5 overflow-y-auto lg:max-h-[700px]">
+            {activeTab === "templates" ? (
+              <div className="space-y-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                  СТАРТОВЫЕ ШАБЛОНЫ ДИЗАЙНА
+                </div>
+                <div className="space-y-2.5">
+                  {PLAQUE_TEMPLATES.map((tpl) => {
+                    const isSelected = activeTemplateId === tpl.id;
+                    const bg = tpl.patch.backgroundColor ?? "#FFFFFF";
+                    const qr = tpl.patch.qrColor ?? "#000000";
+                    const acc = tpl.patch.accentColor ?? "#7089BA";
+                    const quiet = Boolean(tpl.patch.qrQuietZoneBg);
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => applyTemplatePreset(tpl)}
+                        className={`w-full text-left border border-dashed p-3 transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-paper bg-void"
+                            : "border-graphite bg-void/60 hover:border-steel"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-[13px] font-medium text-paper">
+                              {tpl.name}
+                            </div>
+                            <div className="text-[11px] text-steel mt-0.5 leading-[1.4]">
+                              {tpl.subtitle}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                            <span
+                              className="w-4 h-4 rounded-full border border-graphite"
+                              style={{ backgroundColor: bg }}
+                              title="Фон"
+                            />
+                            <span
+                              className="w-4 h-4 rounded-full border border-graphite"
+                              style={{ backgroundColor: quiet ? "#FFFFFF" : qr }}
+                              title="QR"
+                            />
+                            <span
+                              className="w-4 h-4 rounded-full border border-graphite"
+                              style={{ backgroundColor: acc }}
+                              title="Акцент"
+                            />
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             {activeTab === "format" ? (
               <div className="space-y-4">
                 <div>
@@ -712,40 +1081,24 @@ export function PlaqueEditor({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
-                      <span>Скругление углов</span>
-                      <span>{design.cornerRadiusMm} мм</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={0}
-                      max={20}
-                      step={0.5}
-                      value={design.cornerRadiusMm}
-                      onChange={(e) =>
-                        updateDesign("cornerRadiusMm", Number(e.target.value))
-                      }
-                      className="w-full accent-periwinkle"
-                    />
-                  </div>
-                  <div>
-                    <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
-                      <span>Вылеты (Bleed)</span>
-                      <span>{design.bleedMm} мм</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={0}
-                      max={5}
-                      step={0.5}
-                      value={design.bleedMm}
-                      onChange={(e) =>
-                        updateDesign("bleedMm", Number(e.target.value))
-                      }
-                      className="w-full accent-periwinkle"
-                    />
-                  </div>
+                  <RangeSliderRow
+                    label="Скругление углов"
+                    displayValue={`${design.cornerRadiusMm} мм`}
+                    min={0}
+                    max={20}
+                    step={0.5}
+                    value={design.cornerRadiusMm}
+                    onChange={(v) => updateDesign("cornerRadiusMm", v)}
+                  />
+                  <RangeSliderRow
+                    label="Вылеты (Bleed)"
+                    displayValue={`${design.bleedMm} мм`}
+                    min={0}
+                    max={5}
+                    step={0.5}
+                    value={design.bleedMm}
+                    onChange={(v) => updateDesign("bleedMm", v)}
+                  />
                 </div>
 
                 <div className="space-y-2">
@@ -765,7 +1118,7 @@ export function PlaqueEditor({
 
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel mb-2">
-                    Компоновка и выравнивание
+                    Общая компоновка и выравнивание
                   </div>
                   <div className="grid grid-cols-3 gap-2 mb-2">
                     {(
@@ -789,52 +1142,22 @@ export function PlaqueEditor({
                       </button>
                     ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => updateDesign("alignment", "center")}
-                      className={`flex items-center justify-center gap-2 py-2 border border-dashed text-[12px] cursor-pointer ${
-                        design.alignment === "center"
-                          ? "border-paper bg-void text-paper"
-                          : "border-graphite bg-void/40 text-ash"
-                      }`}
-                    >
-                      <AlignCenter size={14} />
-                      <span>По центру</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateDesign("alignment", "left")}
-                      className={`flex items-center justify-center gap-2 py-2 border border-dashed text-[12px] cursor-pointer ${
-                        design.alignment === "left"
-                          ? "border-paper bg-void text-paper"
-                          : "border-graphite bg-void/40 text-ash"
-                      }`}
-                    >
-                      <AlignLeft size={14} />
-                      <span>По левому краю</span>
-                    </button>
-                  </div>
+                  <AlignmentPicker
+                    value={design.alignment}
+                    onChange={(next) => updateDesign("alignment", next)}
+                  />
                 </div>
 
                 <div className="space-y-2.5 pt-1">
-                  <div>
-                    <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
-                      <span>Размер QR-кода</span>
-                      <span>{design.qrSizeMm} мм</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={20}
-                      max={85}
-                      step={1}
-                      value={design.qrSizeMm}
-                      onChange={(e) =>
-                        updateDesign("qrSizeMm", Number(e.target.value))
-                      }
-                      className="w-full accent-periwinkle"
-                    />
-                  </div>
+                  <RangeSliderRow
+                    label="Размер QR-кода"
+                    displayValue={`${design.qrSizeMm} мм`}
+                    min={20}
+                    max={85}
+                    step={1}
+                    value={design.qrSizeMm}
+                    onChange={(v) => updateDesign("qrSizeMm", v)}
+                  />
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="block font-mono text-[10px] uppercase text-steel mb-1">
@@ -930,6 +1253,28 @@ export function PlaqueEditor({
                 </div>
 
                 <div className="space-y-2">
+                  <ToggleRow
+                    label="Светлая подложка (Quiet Zone) под QR-код"
+                    hint="Рекомендуется для тёмных табличек — гарантирует мгновенное сканирование камерой в полумраке"
+                    checked={design.qrQuietZoneBg}
+                    onChange={toggleQuietZoneBg}
+                  />
+                  {design.qrQuietZoneBg ? (
+                    <ColorInputField
+                      label="Цвет подложки Quiet Zone"
+                      value={design.qrQuietZoneColor}
+                      onChange={(v) => updateDesign("qrQuietZoneColor", v)}
+                    />
+                  ) : null}
+                  <ToggleRow
+                    label="Пунктирная рамка (Blueprint)"
+                    hint="Тонкий технический контур по периметру макета"
+                    checked={design.showBlueprintBorder}
+                    onChange={(v) => updateDesign("showBlueprintBorder", v)}
+                  />
+                </div>
+
+                <div className="space-y-2">
                   <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
                     Точная настройка HEX
                   </div>
@@ -995,23 +1340,15 @@ export function PlaqueEditor({
                   />
                 </div>
 
-                <div>
-                  <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
-                    <span>Масштаб шрифтов</span>
-                    <span>{Math.round(design.fontScale * 100)}%</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={0.75}
-                    max={1.35}
-                    step={0.05}
-                    value={design.fontScale}
-                    onChange={(e) =>
-                      updateDesign("fontScale", Number(e.target.value))
-                    }
-                    className="w-full accent-periwinkle"
-                  />
-                </div>
+                <RangeSliderRow
+                  label="Общий масштаб шрифтов"
+                  displayValue={`${Math.round(design.fontScale * 100)}%`}
+                  min={0.75}
+                  max={1.35}
+                  step={0.05}
+                  value={design.fontScale}
+                  onChange={(v) => updateDesign("fontScale", v)}
+                />
 
                 <div className="space-y-2">
                   <div className="font-mono text-[10px] uppercase text-steel">
@@ -1129,23 +1466,172 @@ export function PlaqueEditor({
                   ) : null}
                 </div>
 
-                <div>
-                  <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
-                    <span>Высота логотипа</span>
-                    <span>{design.logoSizeMm} мм</span>
-                  </label>
-                  <input
-                    type="range"
-                    min={8}
-                    max={40}
-                    step={1}
-                    value={design.logoSizeMm}
-                    onChange={(e) =>
-                      updateDesign("logoSizeMm", Number(e.target.value))
-                    }
-                    className="w-full accent-periwinkle"
-                  />
+                <RangeSliderRow
+                  label="Высота логотипа"
+                  displayValue={`${design.logoSizeMm} мм`}
+                  min={8}
+                  max={40}
+                  step={1}
+                  value={design.logoSizeMm}
+                  onChange={(v) => updateDesign("logoSizeMm", v)}
+                />
+              </div>
+            ) : null}
+
+            {activeTab === "layout" ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                    ТОНКАЯ НАСТРОЙКА ЭЛЕМЕНТОВ
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetLayoutReflow}
+                    className="inline-flex items-center gap-1.5 border border-dashed border-periwinkle px-2.5 py-1 font-mono text-[10px] uppercase text-periwinkle hover:text-paper cursor-pointer"
+                  >
+                    <RotateCcw size={11} />
+                    <span>Автоцентровка</span>
+                  </button>
                 </div>
+
+                <ElementLayoutCard
+                  title="Логотип заведения"
+                  alignment={design.elementAlignments.logo ?? design.alignment}
+                  onAlignChange={(v) => updateElementAlignment("logo", v)}
+                  sizeLabel="Высота логотипа"
+                  sizeDisplay={`${design.logoSizeMm} мм`}
+                  sizeValue={design.logoSizeMm}
+                  sizeMin={8}
+                  sizeMax={40}
+                  sizeStep={1}
+                  onSizeChange={(v) => updateDesign("logoSizeMm", v)}
+                  offsetY={design.elementOffsetsY.logoMm}
+                  onOffsetChange={(v) => updateElementOffset("logoMm", v)}
+                  extra={
+                    !design.logo ? (
+                      <div className="font-mono text-[10px] text-steel">
+                        Логотип не загружен — перейдите во вкладку «Лого».
+                      </div>
+                    ) : null
+                  }
+                />
+
+                <ElementLayoutCard
+                  title="Иконка Google + 5 звёзд"
+                  enabled={design.showGoogleIcon || design.showStars}
+                  onToggle={(next) =>
+                    setDesign((prev) => ({
+                      ...prev,
+                      showGoogleIcon: next,
+                      showStars: next,
+                    }))
+                  }
+                  alignment={design.elementAlignments.badge ?? design.alignment}
+                  onAlignChange={(v) => updateElementAlignment("badge", v)}
+                  sizeLabel="Масштаб бейджа"
+                  sizeDisplay={`${Math.round(design.badgeScale * 100)}%`}
+                  sizeValue={design.badgeScale}
+                  sizeMin={0.6}
+                  sizeMax={1.5}
+                  sizeStep={0.05}
+                  onSizeChange={(v) => updateDesign("badgeScale", v)}
+                  offsetY={design.elementOffsetsY.badgeMm}
+                  onOffsetChange={(v) => updateElementOffset("badgeMm", v)}
+                  extra={
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDesign("showGoogleIcon", !design.showGoogleIcon)
+                        }
+                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                          design.showGoogleIcon
+                            ? "border-paper text-paper"
+                            : "border-graphite text-steel"
+                        }`}
+                      >
+                        Google G: {design.showGoogleIcon ? "ВКЛ" : "ВЫКЛ"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDesign("showStars", !design.showStars)
+                        }
+                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                          design.showStars
+                            ? "border-paper text-paper"
+                            : "border-graphite text-steel"
+                        }`}
+                      >
+                        5 звёзд: {design.showStars ? "ВКЛ" : "ВЫКЛ"}
+                      </button>
+                    </div>
+                  }
+                />
+
+                <ElementLayoutCard
+                  title="Заголовок"
+                  alignment={design.elementAlignments.headline ?? design.alignment}
+                  onAlignChange={(v) => updateElementAlignment("headline", v)}
+                  sizeLabel="Масштаб заголовка"
+                  sizeDisplay={`${Math.round(design.headlineScale * 100)}%`}
+                  sizeValue={design.headlineScale}
+                  sizeMin={0.6}
+                  sizeMax={1.5}
+                  sizeStep={0.05}
+                  onSizeChange={(v) => updateDesign("headlineScale", v)}
+                  offsetY={design.elementOffsetsY.headlineMm}
+                  onOffsetChange={(v) => updateElementOffset("headlineMm", v)}
+                />
+
+                <ElementLayoutCard
+                  title="Блок QR + NFC"
+                  enabled={design.showNfcIcon}
+                  onToggle={(next) => updateDesign("showNfcIcon", next)}
+                  alignment={design.elementAlignments.qr ?? design.alignment}
+                  onAlignChange={(v) => updateElementAlignment("qr", v)}
+                  sizeLabel="Размер QR (мм)"
+                  sizeDisplay={`${design.qrSizeMm} мм`}
+                  sizeValue={design.qrSizeMm}
+                  sizeMin={20}
+                  sizeMax={85}
+                  sizeStep={1}
+                  onSizeChange={(v) => updateDesign("qrSizeMm", v)}
+                  offsetY={design.elementOffsetsY.qrMm}
+                  onOffsetChange={(v) => updateElementOffset("qrMm", v)}
+                />
+
+                <ElementLayoutCard
+                  title="Подзаголовок"
+                  alignment={design.elementAlignments.subtitle ?? design.alignment}
+                  onAlignChange={(v) => updateElementAlignment("subtitle", v)}
+                  sizeLabel="Масштаб подзаголовка"
+                  sizeDisplay={`${Math.round(design.subtitleScale * 100)}%`}
+                  sizeValue={design.subtitleScale}
+                  sizeMin={0.6}
+                  sizeMax={1.5}
+                  sizeStep={0.05}
+                  onSizeChange={(v) => updateDesign("subtitleScale", v)}
+                  offsetY={design.elementOffsetsY.subtitleMm}
+                  onOffsetChange={(v) => updateElementOffset("subtitleMm", v)}
+                />
+
+                <ElementLayoutCard
+                  title="Брендинг в углу"
+                  enabled={design.brandPosition !== "hidden"}
+                  onToggle={(next) =>
+                    updateDesign("brandPosition", next ? "bottom-right" : "hidden")
+                  }
+                  sizeLabel="Масштаб текста бренда"
+                  sizeDisplay={`${Math.round(design.brandScale * 100)}%`}
+                  sizeValue={design.brandScale}
+                  sizeMin={0.6}
+                  sizeMax={1.5}
+                  sizeStep={0.05}
+                  onSizeChange={(v) => updateDesign("brandScale", v)}
+                  offsetY={design.elementOffsetsY.brandMm}
+                  onOffsetChange={(v) => updateElementOffset("brandMm", v)}
+                />
               </div>
             ) : null}
 
@@ -1342,31 +1828,52 @@ export function PlaqueEditor({
 
         {/* Right Live Blueprint Canvas (Desktop) */}
         <div className="hidden lg:flex lg:col-span-7 xl:col-span-7 flex-col bg-void relative">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-dashed border-graphite">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-dashed border-graphite">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowGuides((v) => !v)}
+                onClick={() => setShowCenterGrid((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
-                  showGuides
-                    ? "border-periwinkle text-paper"
-                    : "border-graphite text-steel"
-                }`}
-              >
-                <Eye size={12} />
-                <span>Направляющие</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowGrid((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
-                  showGrid
+                  showCenterGrid
                     ? "border-periwinkle text-paper"
                     : "border-graphite text-steel"
                 }`}
               >
                 <Grid3X3 size={12} />
-                <span>Сетка</span>
+                <span>Сетка и центр</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPrintOverlay((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
+                  showPrintOverlay
+                    ? "border-periwinkle text-paper"
+                    : "border-graphite text-steel"
+                }`}
+              >
+                <Scissors size={12} />
+                <span>Вылеты и рез</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRuler((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
+                  showRuler
+                    ? "border-periwinkle text-paper"
+                    : "border-graphite text-steel"
+                }`}
+              >
+                <Ruler size={12} />
+                <span>Линейка мм</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFullscreenPreview(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed border-graphite text-ash hover:border-paper hover:text-paper font-mono text-[10px] uppercase cursor-pointer"
+                title="Развернуть для проверки QR"
+              >
+                <Eye size={12} />
+                <span>Тест QR</span>
               </button>
             </div>
 
@@ -1379,7 +1886,7 @@ export function PlaqueEditor({
                 step={0.05}
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
-                className="w-24 accent-periwinkle"
+                className="w-20 accent-periwinkle"
               />
               <span className="w-10 text-right text-paper">
                 {Math.round(zoom * 100)}%
@@ -1393,8 +1900,10 @@ export function PlaqueEditor({
               fonts={fonts}
               url={activePreviewItem.url}
               plaqueNumber={activePreviewItem.code}
-              showGuides={showGuides}
-              showGrid={showGrid}
+              showGuides={showCenterGrid}
+              showGrid={showCenterGrid}
+              showPrintOverlay={showPrintOverlay}
+              showRuler={showRuler}
               zoom={zoom}
             />
           </div>
@@ -1407,6 +1916,54 @@ export function PlaqueEditor({
           </div>
         </div>
       </div>
+
+      {/* Fullscreen QR Scan Verification Modal */}
+      {isFullscreenPreview ? (
+        <div
+          className="fixed inset-0 z-50 bg-void/95 flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Полноэкранный предпросмотр таблички"
+        >
+          <div className="w-full max-w-[720px] flex items-center justify-between gap-3 border-b border-dashed border-graphite pb-3">
+            <div className="min-w-0">
+              <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-periwinkle">
+                ПРОВЕРКА СКАНИРОВАНИЯ QR · #{activePreviewItem.code}
+              </div>
+              <div className="font-mono text-[11px] text-ash truncate">
+                {activePreviewItem.url}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsFullscreenPreview(false)}
+              className="index-pill-btn text-[12px] py-1.5 px-3 shrink-0"
+            >
+              <X size={14} />
+              <span>Закрыть</span>
+            </button>
+          </div>
+
+          <div className="my-4 flex items-center justify-center">
+            <PlaquePreview
+              design={design}
+              fonts={fonts}
+              url={activePreviewItem.url}
+              plaqueNumber={activePreviewItem.code}
+              showGuides={false}
+              showGrid={false}
+              showPrintOverlay={false}
+              showRuler={false}
+              fullscreen
+            />
+          </div>
+
+          <div className="font-mono text-[11px] text-steel text-center">
+            Наведите камеру второго смартфона на экран — направляющие и сетка
+            скрыты для чистого скана.
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

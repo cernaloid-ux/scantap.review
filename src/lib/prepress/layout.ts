@@ -1,4 +1,4 @@
-import type { PlaqueDesignConfig } from "@/types/plaque";
+import type { PlaqueAlignment, PlaqueDesignConfig } from "@/types/plaque";
 import {
   measureTextWidthMm,
   textLineToPathData,
@@ -58,7 +58,6 @@ export interface PlaqueComputedLayout {
   cornerRadiusMm: number;
   bleedMm: number;
   primitives: PlaquePrimitive[];
-  /** Optional alignment guides for editor UI (not included in print exports) */
   guides: {
     centerXMm: number;
     centerYMm: number;
@@ -71,6 +70,21 @@ export interface PlaqueComputedLayout {
 
 function fmt(n: number): string {
   return Number(n.toFixed(4)).toString();
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function alignedX(
+  align: PlaqueAlignment,
+  safeLeft: number,
+  safeRight: number,
+  itemWidth: number
+): number {
+  if (align === "left") return safeLeft;
+  if (align === "right") return safeRight - itemWidth;
+  return (safeLeft + safeRight) / 2 - itemWidth / 2;
 }
 
 export function roundedRectPath(
@@ -95,6 +109,35 @@ export function roundedRectPath(
     `v${fmt(-(h - 2 * rad))}`,
     `a${fmt(rad)} ${fmt(rad)} 0 0 1 ${fmt(rad)} ${fmt(-rad)}Z`,
   ].join("");
+}
+
+/**
+ * Generates explicit dashed vector line segments along a rectangle perimeter
+ * so CorelDRAW X4/X5 and pdf-lib render identical dashed blueprint borders.
+ */
+function dashedRectSegmentsPath(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  dashMm = 2.2,
+  gapMm = 1.8
+): string {
+  const step = dashMm + gapMm;
+  const parts: string[] = [];
+
+  for (let dx = 0; dx < w; dx += step) {
+    const len = Math.min(dashMm, w - dx);
+    parts.push(`M${fmt(x + dx)} ${fmt(y)}h${fmt(len)}`);
+    parts.push(`M${fmt(x + dx)} ${fmt(y + h)}h${fmt(len)}`);
+  }
+  for (let dy = 0; dy < h; dy += step) {
+    const len = Math.min(dashMm, h - dy);
+    parts.push(`M${fmt(x)} ${fmt(y + dy)}v${fmt(len)}`);
+    parts.push(`M${fmt(x + w)} ${fmt(y + dy)}v${fmt(len)}`);
+  }
+
+  return parts.join("");
 }
 
 /**
@@ -187,9 +230,6 @@ function buildNfcSymbolPaths(
   ];
 }
 
-/**
- * Tiny geometric corner brand icon for scantap.review
- */
 function buildBrandCornerMarkPaths(
   x: number,
   y: number,
@@ -243,11 +283,9 @@ function buildCropMarkPaths(
 
   const segments: string[] = [];
   for (const c of corners) {
-    // Horizontal mark
     segments.push(
       `M${fmt(c.x + c.dx * offset)} ${fmt(c.y)}h${fmt(c.dx * len)}`
     );
-    // Vertical mark
     segments.push(
       `M${fmt(c.x)} ${fmt(c.y + c.dy * offset)}v${fmt(c.dy * len)}`
     );
@@ -270,14 +308,19 @@ export function computePlaqueLayout(
   options: {
     url: string;
     plaqueNumber?: string | null;
+    includeBleed?: boolean;
+    includeCutContour?: boolean;
+    includeCropMarks?: boolean;
   }
 ): PlaqueComputedLayout {
-  const widthMm = Math.max(40, Math.min(400, design.widthMm || 100));
-  const heightMm = Math.max(40, Math.min(400, design.heightMm || 150));
-  const bleedMm = Math.max(0, Math.min(10, design.bleedMm ?? 2));
-  const cornerRadiusMm = Math.max(
+  const widthMm = clamp(design.widthMm || 100, 40, 400);
+  const heightMm = clamp(design.heightMm || 150, 40, 400);
+  const includeBleed = options.includeBleed ?? true;
+  const bleedMm = includeBleed ? clamp(design.bleedMm ?? 2, 0, 10) : 0;
+  const cornerRadiusMm = clamp(
+    design.cornerRadiusMm ?? 5,
     0,
-    Math.min(Math.min(widthMm, heightMm) / 2, design.cornerRadiusMm ?? 5)
+    Math.min(widthMm, heightMm) / 2
   );
 
   const pageWidthMm = widthMm + bleedMm * 2;
@@ -301,19 +344,54 @@ export function computePlaqueLayout(
     fill: design.backgroundColor,
   });
 
-  // Safe inner dimensions
-  const sideMargin = Math.max(6, Math.min(14, widthMm * 0.085));
+  // Optional Blueprint dashed border inside trim
+  if (design.showBlueprintBorder) {
+    const inset = Math.max(3, Math.min(5, widthMm * 0.035));
+    primitives.push({
+      kind: "path",
+      id: "BlueprintBorder",
+      d: dashedRectSegmentsPath(
+        trimX + inset,
+        trimY + inset,
+        widthMm - inset * 2,
+        heightMm - inset * 2,
+        2.2,
+        1.8
+      ),
+      stroke: design.accentColor,
+      strokeWidthMm: 0.3,
+    });
+  }
+
+  const sideMargin = clamp(widthMm * 0.085, 6, 14);
   const safeLeft = trimX + sideMargin;
   const safeRight = trimX + widthMm - sideMargin;
   const safeWidth = safeRight - safeLeft;
 
+  const offsets = design.elementOffsetsY ?? {
+    logoMm: 0,
+    badgeMm: 0,
+    headlineMm: 0,
+    qrMm: 0,
+    subtitleMm: 0,
+    brandMm: 0,
+  };
+  const aligns = design.elementAlignments ?? {};
+
+  const badgeScale = clamp(design.badgeScale ?? 1, 0.7, 1.5);
+  const headlineScale = clamp(design.headlineScale ?? 1, 0.7, 1.5);
+  const subtitleScale = clamp(design.subtitleScale ?? 1, 0.7, 1.5);
+  const brandScale = clamp(design.brandScale ?? 1, 0.7, 1.5);
+
   const hasFooter =
     design.brandPosition !== "hidden" ||
     Boolean(design.showPlaqueNumber && options.plaqueNumber);
-  const footerHeight = hasFooter ? Math.max(4.8, Math.min(7, heightMm * 0.045)) : 0;
+  const footerHeight = hasFooter
+    ? clamp(heightMm * 0.045 * brandScale, 4.8, 9)
+    : 0;
 
-  const padTop = Math.max(4, Math.min(heightMm * 0.25, design.paddingTopMm));
-  const padBottom = Math.max(4, Math.min(heightMm * 0.25, design.paddingBottomMm));
+  const padTop = clamp(design.paddingTopMm, 4, heightMm * 0.25);
+  const padBottom = clamp(design.paddingBottomMm, 4, heightMm * 0.25);
 
   const safeTop = trimY + padTop;
   const safeBottom = trimY + heightMm - padBottom - footerHeight;
@@ -325,23 +403,61 @@ export function computePlaqueLayout(
       ? parseAndSanitizeSvgLogo(design.logo.data)
       : null;
 
+  const pushQrWithOptionalQuietZone = (
+    qrX: number,
+    qrY: number,
+    qrBoxSize: number
+  ) => {
+    if (design.qrQuietZoneBg) {
+      const qPad = clamp(qrBoxSize * 0.08, 1.8, 4.5);
+      const innerSize = Math.max(12, qrBoxSize - qPad * 2);
+      primitives.push({
+        kind: "path",
+        id: "QRQuietZone",
+        d: roundedRectPath(
+          qrX,
+          qrY,
+          qrBoxSize,
+          qrBoxSize,
+          Math.min(4, qrBoxSize * 0.09)
+        ),
+        fill: design.qrQuietZoneColor || "#FFFFFF",
+      });
+      primitives.push({
+        kind: "qr",
+        runs: qrMatrix.toMmRuns(qrX + qPad, qrY + qPad, innerSize),
+        svgPathD: qrMatrix.toSvgPathData(qrX + qPad, qrY + qPad, innerSize),
+        fill: design.qrColor,
+      });
+    } else {
+      primitives.push({
+        kind: "qr",
+        runs: qrMatrix.toMmRuns(qrX, qrY, qrBoxSize),
+        svgPathD: qrMatrix.toSvgPathData(qrX, qrY, qrBoxSize),
+        fill: design.qrColor,
+      });
+    }
+  };
+
   const isLandscape = widthMm > heightMm * 1.15;
 
   if (isLandscape) {
     // LANDSCAPE / BUSINESS CARD LAYOUT (e.g. 85x55 mm)
     const rightColWidth = Math.min(safeWidth * 0.44, availableHeight * 0.94);
     const leftColWidth = Math.max(20, safeWidth - rightColWidth - 4);
+    const leftSafeRight = safeLeft + leftColWidth;
 
-    // Left stack: optional logo, Google+Stars, headline, subtitle
-    const baseHeadSize = Math.max(3.6, Math.min(6.2, heightMm * 0.095)) * design.fontScale;
-    const baseSubSize = Math.max(2.3, Math.min(3.5, heightMm * 0.052)) * design.fontScale;
+    const baseHeadSize =
+      clamp(heightMm * 0.095, 3.6, 6.2) * design.fontScale * headlineScale;
+    const baseSubSize =
+      clamp(heightMm * 0.052, 2.3, 3.5) * design.fontScale * subtitleScale;
 
     const logoH = design.logo
       ? Math.min(design.logoSizeMm * 0.55, availableHeight * 0.26, 12)
       : 0;
     const badgeH =
       design.showGoogleIcon || design.showStars
-        ? Math.max(3.8, heightMm * 0.075)
+        ? clamp(heightMm * 0.075, 3.6, 7) * badgeScale
         : 0;
 
     const headLines = wrapTextLines(
@@ -359,7 +475,7 @@ export function computePlaqueLayout(
 
     const headBlockH = headLines.length * (baseHeadSize * 1.18);
     const subBlockH = subLines.length * (baseSubSize * 1.3);
-    const gap = Math.max(1.8, Math.min(4, design.blockGapMm * 0.55));
+    const gap = clamp(design.blockGapMm * 0.55, 1.8, 4);
 
     const blocksCount =
       (logoH > 0 ? 1 : 0) +
@@ -367,25 +483,29 @@ export function computePlaqueLayout(
       (headLines.length > 0 ? 1 : 0) +
       (subLines.length > 0 ? 1 : 0);
     const rawH =
-      logoH + badgeH + headBlockH + subBlockH + Math.max(0, blocksCount - 1) * gap;
+      logoH +
+      badgeH +
+      headBlockH +
+      subBlockH +
+      Math.max(0, blocksCount - 1) * gap;
     const scaleDown = rawH > availableHeight ? availableHeight / rawH : 1;
 
-    let cursorY = safeTop + Math.max(0, (availableHeight - rawH * scaleDown) / 2);
-    const leftAlign = design.alignment === "left";
-    const blockCenterX = safeLeft + leftColWidth / 2;
+    let cursorY =
+      safeTop + Math.max(0, (availableHeight - rawH * scaleDown) / 2);
 
     if (design.logo && logoH > 0) {
       const h = logoH * scaleDown;
       const ratio = parsedSvgLogo?.aspectRatio ?? design.logo.aspectRatio ?? 1;
       const w = Math.min(leftColWidth, h * ratio);
       const finalH = w / ratio;
-      const lx = leftAlign ? safeLeft : blockCenterX - w / 2;
+      const lx = alignedX(aligns.logo ?? design.alignment, safeLeft, leftSafeRight, w);
+      const ly = cursorY + (offsets.logoMm || 0);
       if (design.logo.format === "svg" && parsedSvgLogo) {
         primitives.push({
           kind: "svg-logo",
           parsed: parsedSvgLogo,
           xMm: lx,
-          yMm: cursorY,
+          yMm: ly,
           widthMm: w,
           heightMm: finalH,
         });
@@ -394,7 +514,7 @@ export function computePlaqueLayout(
           kind: "png-logo",
           dataUrl: design.logo.data,
           xMm: lx,
-          yMm: cursorY,
+          yMm: ly,
           widthMm: w,
           heightMm: finalH,
         });
@@ -404,13 +524,20 @@ export function computePlaqueLayout(
 
     if (badgeH > 0) {
       const bh = badgeH * scaleDown;
+      const by = cursorY + (offsets.badgeMm || 0);
       const gSize = design.showGoogleIcon ? bh : 0;
       const starR = bh * 0.36;
-      const starsW = design.showStars ? 5 * (starR * 2.2) : 0;
+      const starStep = starR * 2.2;
+      const starsW = design.showStars ? starR * 2 + 4 * starStep : 0;
       const totalW = gSize + (gSize > 0 && starsW > 0 ? 2 : 0) + starsW;
-      let bx = leftAlign ? safeLeft : blockCenterX - totalW / 2;
+      let bx = alignedX(
+        aligns.badge ?? design.alignment,
+        safeLeft,
+        leftSafeRight,
+        totalW
+      );
       if (design.showGoogleIcon) {
-        primitives.push(...buildGoogleGPaths(bx, cursorY, gSize));
+        primitives.push(...buildGoogleGPaths(bx, by, gSize));
         bx += gSize + 2;
       }
       if (design.showStars) {
@@ -418,11 +545,7 @@ export function computePlaqueLayout(
           primitives.push({
             kind: "path",
             fill: design.accentColor,
-            d: starPath(
-              bx + starR + i * starR * 2.2,
-              cursorY + bh / 2,
-              starR
-            ),
+            d: starPath(bx + starR + i * starStep, by + bh / 2, starR),
           });
         }
       }
@@ -432,31 +555,43 @@ export function computePlaqueLayout(
     if (headLines.length > 0) {
       const fs = baseHeadSize * scaleDown;
       const lh = fs * 1.18;
+      let hy = cursorY + (offsets.headlineMm || 0);
       for (const line of headLines) {
         const lw = measureTextWidthMm(fonts.black, line, fs);
-        const lx = leftAlign ? safeLeft : blockCenterX - lw / 2;
-        const d = textLineToPathData(fonts.black, line, lx, cursorY + fs * 0.85, fs);
+        const lx = alignedX(
+          aligns.headline ?? design.alignment,
+          safeLeft,
+          leftSafeRight,
+          lw
+        );
+        const d = textLineToPathData(fonts.black, line, lx, hy + fs * 0.85, fs);
         if (d) primitives.push({ kind: "path", fill: design.textColor, d });
-        cursorY += lh;
+        hy += lh;
       }
-      cursorY += gap * scaleDown;
+      cursorY += headLines.length * lh + gap * scaleDown;
     }
 
     if (subLines.length > 0) {
       const fs = baseSubSize * scaleDown;
       const lh = fs * 1.3;
+      let sy = cursorY + (offsets.subtitleMm || 0);
       for (const line of subLines) {
         const lw = measureTextWidthMm(fonts.regular, line, fs);
-        const lx = leftAlign ? safeLeft : blockCenterX - lw / 2;
+        const lx = alignedX(
+          aligns.subtitle ?? design.alignment,
+          safeLeft,
+          leftSafeRight,
+          lw
+        );
         const d = textLineToPathData(
           fonts.regular,
           line,
           lx,
-          cursorY + fs * 0.85,
+          sy + fs * 0.85,
           fs
         );
         if (d) primitives.push({ kind: "path", fill: design.subtitleColor, d });
-        cursorY += lh;
+        sy += lh;
       }
     }
 
@@ -471,14 +606,10 @@ export function computePlaqueLayout(
     const totalRightH = qrSize + (nfcBandH > 0 ? nfcBandH + 2 : 0);
     const rightCenterX = safeRight - rightColWidth / 2;
     const qrX = rightCenterX - qrSize / 2;
-    const qrY = safeTop + (availableHeight - totalRightH) / 2;
+    const qrY =
+      safeTop + (availableHeight - totalRightH) / 2 + (offsets.qrMm || 0);
 
-    primitives.push({
-      kind: "qr",
-      runs: qrMatrix.toMmRuns(qrX, qrY, qrSize),
-      svgPathD: qrMatrix.toSvgPathData(qrX, qrY, qrSize),
-      fill: design.qrColor,
-    });
+    pushQrWithOptionalQuietZone(qrX, qrY, qrSize);
 
     if (design.showNfcIcon) {
       const nfcY = qrY + qrSize + 2;
@@ -506,34 +637,29 @@ export function computePlaqueLayout(
     }
   } else {
     // PORTRAIT / SQUARE SMART REFLOW LAYOUT (e.g. 100x150, 120x170, 100x100)
-    const centerX = trimX + widthMm / 2;
-    const isLeft = design.alignment === "left";
-
-    // Desired element sizes before smart reflow
-    let logoTargetH = design.logo ? Math.max(6, Math.min(44, design.logoSizeMm)) : 0;
+    let logoTargetH = design.logo ? clamp(design.logoSizeMm, 6, 44) : 0;
     let qrTargetSize = Math.max(
       20,
       Math.min(safeWidth * 0.86, design.qrSizeMm || 46)
     );
     let headSize =
-      Math.max(4.8, Math.min(11, widthMm * 0.072)) * design.fontScale;
+      clamp(widthMm * 0.072, 4.8, 11) * design.fontScale * headlineScale;
     let subSize =
-      Math.max(2.9, Math.min(5.6, widthMm * 0.036)) * design.fontScale;
-    let gap = Math.max(2, Math.min(12, design.blockGapMm));
+      clamp(widthMm * 0.036, 2.9, 5.6) * design.fontScale * subtitleScale;
+    let gap = clamp(design.blockGapMm, 2, 12);
 
     const badgeH =
       design.showGoogleIcon || design.showStars
-        ? Math.max(5.5, Math.min(9.5, widthMm * 0.072))
+        ? clamp(widthMm * 0.072, 5.5, 9.5) * badgeScale
         : 0;
 
-    // Solve vertical reflow iteratively (up to 2 passes if content overflows)
     let headLines = wrapTextLines(fonts.black, design.headline, headSize, safeWidth);
     let subLines = wrapTextLines(fonts.regular, design.subtitle, subSize, safeWidth);
 
     const computeNfcH = (qrS: number) => {
       if (!design.showNfcIcon) return 0;
       if (design.layoutPreset === "compact") return Math.max(6.5, qrS * 0.17);
-      return 0; // classic & branded place NFC beside QR or compact row
+      return 0;
     };
 
     const computeQrRowHeight = (qrS: number) => {
@@ -541,7 +667,6 @@ export function computePlaqueLayout(
       if (design.layoutPreset === "compact") {
         return qrS + computeNfcH(qrS) + Math.max(2.5, gap * 0.65);
       }
-      // Classic: QR + NFC side-by-side if enough width, otherwise NFC stacked neatly underneath
       const nfcBlockW = Math.max(14, qrS * 0.32);
       if (qrS + nfcBlockW + 4 <= safeWidth) {
         return qrS;
@@ -556,14 +681,13 @@ export function computePlaqueLayout(
       if (headLines.length > 0) blocks.push(headLines.length * headSize * 1.18);
       blocks.push(computeQrRowHeight(qrTargetSize));
       if (subLines.length > 0) blocks.push(subLines.length * subSize * 1.32);
-      const total =
-        blocks.reduce((a, b) => a + b, 0) + Math.max(0, blocks.length - 1) * gap;
-      return total;
+      return (
+        blocks.reduce((a, b) => a + b, 0) + Math.max(0, blocks.length - 1) * gap
+      );
     };
 
     let totalH = sumBlocks();
     if (totalH > availableHeight) {
-      // Smart Reflow pass 1: tighten gaps first, then proportionally scale QR/logo/text
       gap = Math.max(1.8, gap * 0.5);
       totalH = sumBlocks();
       if (totalH > availableHeight) {
@@ -585,10 +709,9 @@ export function computePlaqueLayout(
       }
     }
 
-    // Center the whole vertical stack nicely inside [safeTop, safeBottom]
     let cursorY = safeTop + Math.max(0, (availableHeight - totalH) / 2);
 
-    // Block 1: Client Logo (if uploaded -> Smart Reflow puts it cleanly at top)
+    // Block 1: Client Logo
     if (design.logo && logoTargetH > 0) {
       const ratio = parsedSvgLogo?.aspectRatio ?? design.logo.aspectRatio ?? 1;
       let w = logoTargetH * ratio;
@@ -598,13 +721,14 @@ export function computePlaqueLayout(
         w = maxLogoW;
         h = w / ratio;
       }
-      const lx = isLeft ? safeLeft : centerX - w / 2;
+      const lx = alignedX(aligns.logo ?? design.alignment, safeLeft, safeRight, w);
+      const ly = cursorY + (offsets.logoMm || 0);
       if (design.logo.format === "svg" && parsedSvgLogo) {
         primitives.push({
           kind: "svg-logo",
           parsed: parsedSvgLogo,
           xMm: lx,
-          yMm: cursorY,
+          yMm: ly,
           widthMm: w,
           heightMm: h,
         });
@@ -613,7 +737,7 @@ export function computePlaqueLayout(
           kind: "png-logo",
           dataUrl: design.logo.data,
           xMm: lx,
-          yMm: cursorY,
+          yMm: ly,
           widthMm: w,
           heightMm: h,
         });
@@ -627,12 +751,19 @@ export function computePlaqueLayout(
       const starR = badgeH * 0.36;
       const starStep = starR * 2.35;
       const starsW = design.showStars ? starR * 2 + 4 * starStep : 0;
-      const innerGap = gSize > 0 && starsW > 0 ? Math.max(2.5, badgeH * 0.45) : 0;
+      const innerGap =
+        gSize > 0 && starsW > 0 ? Math.max(2.5, badgeH * 0.45) : 0;
       const totalBadgeW = gSize + innerGap + starsW;
 
-      let bx = isLeft ? safeLeft : centerX - totalBadgeW / 2;
+      let bx = alignedX(
+        aligns.badge ?? design.alignment,
+        safeLeft,
+        safeRight,
+        totalBadgeW
+      );
+      const by = cursorY + (offsets.badgeMm || 0);
       if (design.showGoogleIcon) {
-        primitives.push(...buildGoogleGPaths(bx, cursorY, gSize));
+        primitives.push(...buildGoogleGPaths(bx, by, gSize));
         bx += gSize + innerGap;
       }
       if (design.showStars) {
@@ -640,45 +771,55 @@ export function computePlaqueLayout(
           primitives.push({
             kind: "path",
             fill: design.accentColor,
-            d: starPath(bx + starR + i * starStep, cursorY + badgeH / 2, starR),
+            d: starPath(bx + starR + i * starStep, by + badgeH / 2, starR),
           });
         }
       }
       cursorY += badgeH + gap;
     }
 
-    // Block 3: Headline (converted to vector outlines)
+    // Block 3: Headline
     if (headLines.length > 0) {
       const lh = headSize * 1.18;
+      let hy = cursorY + (offsets.headlineMm || 0);
       for (const line of headLines) {
         const lw = measureTextWidthMm(fonts.black, line, headSize);
-        const lx = isLeft ? safeLeft : centerX - lw / 2;
+        const lx = alignedX(
+          aligns.headline ?? design.alignment,
+          safeLeft,
+          safeRight,
+          lw
+        );
         const d = textLineToPathData(
           fonts.black,
           line,
           lx,
-          cursorY + headSize * 0.84,
+          hy + headSize * 0.84,
           headSize
         );
         if (d) primitives.push({ kind: "path", fill: design.textColor, d });
-        cursorY += lh;
+        hy += lh;
       }
-      cursorY += gap;
+      cursorY += headLines.length * lh + gap;
     }
 
-    // Block 4: QR + NFC contactless zone
+    // Block 4: QR + NFC zone
+    const qrRowY = cursorY + (offsets.qrMm || 0);
+    const qrAlign = aligns.qr ?? design.alignment;
+
     if (design.layoutPreset === "compact") {
+      let qy = qrRowY;
       if (design.showNfcIcon) {
         const nfcH = Math.max(6.5, qrTargetSize * 0.17);
         const iconSize = Math.min(7.5, nfcH * 0.9);
         const labelFs = Math.min(3.8, iconSize * 0.56);
         const labelW = measureTextWidthMm(fonts.mono, "NFC", labelFs);
         const totalW = iconSize + 1.8 + labelW;
-        const nx = isLeft ? safeLeft : centerX - totalW / 2;
+        const nx = alignedX(qrAlign, safeLeft, safeRight, totalW);
         primitives.push(
           ...buildNfcSymbolPaths(
             nx + iconSize / 2,
-            cursorY + nfcH / 2,
+            qy + nfcH / 2,
             iconSize,
             design.nfcColor
           )
@@ -687,45 +828,35 @@ export function computePlaqueLayout(
           fonts.mono,
           "NFC",
           nx + iconSize + 1.8,
-          cursorY + nfcH / 2 + labelFs * 0.36,
+          qy + nfcH / 2 + labelFs * 0.36,
           labelFs
         );
         if (nfcD) primitives.push({ kind: "path", fill: design.nfcColor, d: nfcD });
-        cursorY += nfcH + Math.max(2.5, gap * 0.65);
+        qy += nfcH + Math.max(2.5, gap * 0.65);
       }
-      const qrX = isLeft ? safeLeft : centerX - qrTargetSize / 2;
-      primitives.push({
-        kind: "qr",
-        runs: qrMatrix.toMmRuns(qrX, cursorY, qrTargetSize),
-        svgPathD: qrMatrix.toSvgPathData(qrX, cursorY, qrTargetSize),
-        fill: design.qrColor,
-      });
-      cursorY += qrTargetSize + gap;
+      const qrX = alignedX(qrAlign, safeLeft, safeRight, qrTargetSize);
+      pushQrWithOptionalQuietZone(qrX, qy, qrTargetSize);
+      cursorY += computeQrRowHeight(qrTargetSize) + gap;
     } else {
-      // Classic or Branded: side-by-side QR + NFC when width allows
-      const nfcBlockW = design.showNfcIcon ? Math.max(14, qrTargetSize * 0.32) : 0;
+      const nfcBlockW = design.showNfcIcon
+        ? Math.max(14, qrTargetSize * 0.32)
+        : 0;
       const sideBySide =
         design.showNfcIcon && qrTargetSize + nfcBlockW + 4 <= safeWidth;
 
       if (sideBySide) {
-        const pairGap = Math.max(3.5, Math.min(7, widthMm * 0.05));
+        const pairGap = clamp(widthMm * 0.05, 3.5, 7);
         const totalPairW = qrTargetSize + pairGap + nfcBlockW;
-        const qrX = isLeft ? safeLeft : centerX - totalPairW / 2;
+        const qrX = alignedX(qrAlign, safeLeft, safeRight, totalPairW);
 
-        primitives.push({
-          kind: "qr",
-          runs: qrMatrix.toMmRuns(qrX, cursorY, qrTargetSize),
-          svgPathD: qrMatrix.toSvgPathData(qrX, cursorY, qrTargetSize),
-          fill: design.qrColor,
-        });
+        pushQrWithOptionalQuietZone(qrX, qrRowY, qrTargetSize);
 
         const nfcCx = qrX + qrTargetSize + pairGap + nfcBlockW / 2;
-        const nfcCy = cursorY + qrTargetSize / 2;
+        const nfcCy = qrRowY + qrTargetSize / 2;
         const iconSize = Math.min(12, nfcBlockW * 0.72);
-        const labelFs = Math.max(3.0, Math.min(4.2, iconSize * 0.38));
+        const labelFs = clamp(iconSize * 0.38, 3.0, 4.2);
         const labelW = measureTextWidthMm(fonts.mono, "NFC", labelFs);
 
-        // Draw subtle dashed blueprint frame around NFC tap pad
         const padW = nfcBlockW;
         const padH = Math.min(qrTargetSize, Math.max(20, iconSize + labelFs + 8));
         const padY = nfcCy - padH / 2;
@@ -766,13 +897,8 @@ export function computePlaqueLayout(
 
         cursorY += qrTargetSize + gap;
       } else {
-        const qrX = isLeft ? safeLeft : centerX - qrTargetSize / 2;
-        primitives.push({
-          kind: "qr",
-          runs: qrMatrix.toMmRuns(qrX, cursorY, qrTargetSize),
-          svgPathD: qrMatrix.toSvgPathData(qrX, cursorY, qrTargetSize),
-          fill: design.qrColor,
-        });
+        const qrX = alignedX(qrAlign, safeLeft, safeRight, qrTargetSize);
+        pushQrWithOptionalQuietZone(qrX, qrRowY, qrTargetSize);
         cursorY += qrTargetSize + gap;
 
         if (design.showNfcIcon) {
@@ -780,11 +906,12 @@ export function computePlaqueLayout(
           const labelFs = 3.2;
           const labelW = measureTextWidthMm(fonts.mono, "NFC", labelFs);
           const totalW = iconSize + 1.8 + labelW;
-          const nx = isLeft ? safeLeft : centerX - totalW / 2;
+          const nx = alignedX(qrAlign, safeLeft, safeRight, totalW);
+          const ny = qrRowY + qrTargetSize + gap;
           primitives.push(
             ...buildNfcSymbolPaths(
               nx + iconSize / 2,
-              cursorY + 3,
+              ny + 3,
               iconSize,
               design.nfcColor
             )
@@ -793,7 +920,7 @@ export function computePlaqueLayout(
             fonts.mono,
             "NFC",
             nx + iconSize + 1.8,
-            cursorY + 3 + labelFs * 0.36,
+            ny + 3 + labelFs * 0.36,
             labelFs
           );
           if (nfcTextD) {
@@ -804,29 +931,36 @@ export function computePlaqueLayout(
       }
     }
 
-    // Block 5: Subtitle / instruction (converted to vector outlines)
+    // Block 5: Subtitle / instruction
     if (subLines.length > 0) {
       const lh = subSize * 1.32;
+      let sy = cursorY + (offsets.subtitleMm || 0);
       for (const line of subLines) {
         const lw = measureTextWidthMm(fonts.regular, line, subSize);
-        const lx = isLeft ? safeLeft : centerX - lw / 2;
+        const lx = alignedX(
+          aligns.subtitle ?? design.alignment,
+          safeLeft,
+          safeRight,
+          lw
+        );
         const d = textLineToPathData(
           fonts.regular,
           line,
           lx,
-          cursorY + subSize * 0.85,
+          sy + subSize * 0.85,
           subSize
         );
         if (d) primitives.push({ kind: "path", fill: design.subtitleColor, d });
-        cursorY += lh;
+        sy += lh;
       }
     }
   }
 
   // Footer corner elements: brand text + optional plaque number
   if (hasFooter) {
-    const footerBaselineY = trimY + heightMm - Math.max(4, padBottom * 0.55);
-    const metaFs = Math.max(2.1, Math.min(3.1, widthMm * 0.028));
+    const footerBaselineY =
+      trimY + heightMm - Math.max(4, padBottom * 0.55) + (offsets.brandMm || 0);
+    const metaFs = clamp(widthMm * 0.028, 2.1, 3.1) * brandScale;
     const iconS = metaFs * 1.15;
 
     const plaqueLabel =
@@ -891,7 +1025,8 @@ export function computePlaqueLayout(
   }
 
   // CutContour line (exact trim box with rounded corners)
-  if (design.showCutContour) {
+  const shouldCut = options.includeCutContour ?? design.showCutContour;
+  if (shouldCut) {
     primitives.push({
       kind: "path",
       id: "CutContour",
@@ -902,7 +1037,8 @@ export function computePlaqueLayout(
   }
 
   // Registration crop marks in bleed margin
-  if (design.showCropMarks && bleedMm > 0) {
+  const shouldCrop = options.includeCropMarks ?? design.showCropMarks;
+  if (shouldCrop && bleedMm > 0) {
     primitives.push(
       ...buildCropMarkPaths(trimX, trimY, widthMm, heightMm, bleedMm, "#000000")
     );
