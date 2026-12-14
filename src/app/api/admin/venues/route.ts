@@ -100,6 +100,7 @@ export async function POST(request: Request) {
       isActive?: unknown;
       plaqueMode?: unknown;
       quantity?: unknown;
+      prefix?: unknown;
       designConfig?: Partial<PlaqueDesignConfig>;
     } | null;
 
@@ -138,6 +139,18 @@ export async function POST(request: Request) {
     const quantity = Number.isFinite(rawQuantity)
       ? Math.min(100, Math.max(1, Math.round(rawQuantity)))
       : 1;
+
+    const rawPrefix =
+      typeof body.prefix === "string" ? body.prefix.trim().toLowerCase() : "";
+    if (rawPrefix && (rawPrefix.length > 16 || !/^[a-z0-9-]+$/.test(rawPrefix))) {
+      return NextResponse.json(
+        {
+          error:
+            "Префикс кодов может содержать только строчные латинские буквы, цифры и дефис.",
+        },
+        { status: 400 }
+      );
+    }
 
     const isActive =
       typeof body.isActive === "boolean" ? body.isActive : true;
@@ -179,7 +192,9 @@ export async function POST(request: Request) {
       if (plaqueMode === "unique") {
         const plaqueValues = Array.from({ length: quantity }, (_, idx) => ({
           venueId: venue.id,
-          code: formatPlaqueCode(idx + 1),
+          code: rawPrefix
+            ? `${rawPrefix}${idx + 1}`
+            : formatPlaqueCode(idx + 1),
         }));
         createdPlaques = await tx
           .insert(plaques)

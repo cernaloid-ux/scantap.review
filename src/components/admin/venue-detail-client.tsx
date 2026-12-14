@@ -2,20 +2,30 @@
 
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
+  ExternalLink,
   Globe,
   Pause,
   Play,
   Plus,
+  Radio,
   Save,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
+import {
+  VenueAnalytics,
+  type DailyScanPoint,
+  type DeviceBreakdownPoint,
+} from "@/components/admin/venue-analytics";
 import { PlaqueEditor } from "@/components/editor/plaque-editor";
 import { formatPlaqueCode } from "@/lib/validation";
 import type { PlaqueDesignConfig } from "@/types/plaque";
@@ -43,6 +53,10 @@ export interface VenueDetailData {
 interface VenueDetailClientProps {
   initialVenue: VenueDetailData;
   initialPlaques: VenuePlaqueRow[];
+  analytics: {
+    dailyScans: DailyScanPoint[];
+    deviceBreakdown: DeviceBreakdownPoint[];
+  };
   publicBaseUrl: string;
   adminBasePath: string;
 }
@@ -62,6 +76,7 @@ function downloadTextFile(content: string, filename: string, mime: string) {
 export function VenueDetailClient({
   initialVenue,
   initialPlaques,
+  analytics,
   publicBaseUrl,
   adminBasePath,
 }: VenueDetailClientProps) {
@@ -87,9 +102,13 @@ export function VenueDetailClient({
   const [urlCheckMsg, setUrlCheckMsg] = useState<string | null>(null);
 
   const [addCount, setAddCount] = useState(5);
+  const [batchPrefix, setBatchPrefix] = useState("");
   const [customCode, setCustomCode] = useState("");
   const [addingPlaques, setAddingPlaques] = useState(false);
   const [plaqueError, setPlaqueError] = useState<string | null>(null);
+
+  const [nfcQueueMode, setNfcQueueMode] = useState(false);
+  const [nfcQueueIdx, setNfcQueueIdx] = useState(0);
 
   const [overrideDrafts, setOverrideDrafts] = useState<Record<string, string>>(
     () =>
@@ -213,7 +232,7 @@ export function VenueDetailClient({
       const res = await fetch(`/api/admin/venues/${venue.id}/plaques`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count }),
+        body: JSON.stringify({ count, prefix: batchPrefix }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         plaques?: VenuePlaqueRow[];
@@ -447,6 +466,15 @@ export function VenueDetailClient({
               <Globe size={13} />
               <span>{checkingUrl ? "Проверка..." : "Проверить ссылку"}</span>
             </button>
+            <a
+              href={targetUrl || "#"}
+              target="_blank"
+              rel="noreferrer"
+              className="index-pill-btn-muted text-[12px] shrink-0"
+            >
+              <ExternalLink size={13} />
+              <span>Открыть тест-ссылку</span>
+            </a>
           </div>
           {urlCheckMsg ? (
             <div className="mt-1.5 font-mono text-[11px] text-periwinkle">
@@ -533,6 +561,17 @@ export function VenueDetailClient({
         </div>
       </form>
 
+      {/* Scan Telemetry & Analytics */}
+      <VenueAnalytics
+        dailyScans={analytics.dailyScans}
+        deviceBreakdown={analytics.deviceBreakdown}
+        topPlaques={[...plaquesList]
+          .sort((a, b) => b.scanCount - a.scanCount)
+          .map((p) => ({ code: p.code, scanCount: p.scanCount }))}
+        directScans={venue.directScans}
+        totalScans={totalScans}
+      />
+
       {/* NFC Links & Individual Plaque Tracking */}
       <section className="bg-carbon index-dashed-void p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-void pb-4">
@@ -547,6 +586,19 @@ export function VenueDetailClient({
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setNfcQueueIdx(0);
+                setNfcQueueMode((v) => !v);
+              }}
+              className={`text-[12px] py-1.5 px-3.5 ${
+                nfcQueueMode ? "index-pill-btn" : "index-pill-btn-muted"
+              }`}
+            >
+              <Radio size={13} className={nfcQueueMode ? "" : "text-periwinkle"} />
+              <span>Копировать по очереди</span>
+            </button>
             <button
               type="button"
               onClick={exportNfcTxt}
@@ -566,11 +618,102 @@ export function VenueDetailClient({
           </div>
         </div>
 
+        {/* Sequential Mobile NFC Stepper */}
+        {nfcQueueMode && nfcLinksList.length > 0 ? (() => {
+          const safeIdx = Math.min(nfcQueueIdx, nfcLinksList.length - 1);
+          const current = nfcLinksList[safeIdx];
+          const nextItem = nfcLinksList[safeIdx + 1];
+          return (
+            <div className="bg-void border border-dashed border-periwinkle p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] uppercase text-periwinkle">
+                  ПООЧЕРЁДНАЯ ПРОШИВКА NFC · {safeIdx + 1} ИЗ{" "}
+                  {nfcLinksList.length}
+                </span>
+                <span className="font-mono text-[11px] text-steel">
+                  #{current.code}
+                </span>
+              </div>
+
+              <div className="bg-carbon border border-dashed border-graphite p-4 text-center space-y-2">
+                <div className="text-[28px] font-black tracking-[-0.02em] text-paper">
+                  Табличка #{current.code}
+                </div>
+                <div className="font-mono text-[13px] text-periwinkle break-all">
+                  {current.url}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => copyText(`q-${current.code}`, current.url)}
+                  className="index-pill-btn justify-center py-3"
+                >
+                  {copiedKey === `q-${current.code}` ? (
+                    <Check size={15} />
+                  ) : (
+                    <Copy size={15} />
+                  )}
+                  <span>
+                    {copiedKey === `q-${current.code}`
+                      ? "Скопировано!"
+                      : "Скопировать ссылку"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await copyText(`q-${current.code}`, current.url);
+                    if (safeIdx + 1 < nfcLinksList.length) {
+                      setNfcQueueIdx(safeIdx + 1);
+                    }
+                  }}
+                  className="index-pill-btn-muted justify-center py-3"
+                >
+                  <span>
+                    {nextItem
+                      ? `Скопировать и далее → #${nextItem.code}`
+                      : "Последняя табличка"}
+                  </span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  disabled={safeIdx === 0}
+                  onClick={() => setNfcQueueIdx((i) => Math.max(0, i - 1))}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft size={14} />
+                  <span>Предыдущая</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={safeIdx >= nfcLinksList.length - 1}
+                  onClick={() =>
+                    setNfcQueueIdx((i) =>
+                      Math.min(nfcLinksList.length - 1, i + 1)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
+                >
+                  <span>Следующая</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          );
+        })() : null}
+
         {/* Add Plaques Controls */}
         <div className="flex flex-col lg:flex-row gap-3 justify-between bg-void border border-dashed border-graphite p-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] text-steel">
-              Добавить партию:
+              Партия:
             </span>
             <input
               type="number"
@@ -583,6 +726,13 @@ export function VenueDetailClient({
                 )
               }
               className="w-16 bg-carbon border border-dashed border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
+            />
+            <input
+              type="text"
+              value={batchPrefix}
+              onChange={(e) => setBatchPrefix(e.target.value.toLowerCase())}
+              placeholder="Префикс (напр. t → t1)"
+              className="w-40 bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
             />
             <button
               type="button"

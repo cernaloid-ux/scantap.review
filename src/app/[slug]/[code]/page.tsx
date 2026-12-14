@@ -1,6 +1,8 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { LeadsConsole } from "@/components/admin/leads-console";
 import { LoginForm } from "@/components/admin/login-form";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
@@ -13,9 +15,11 @@ import {
   authAuditLogs,
   authLockouts,
   orderLeads,
+  scanEvents,
   venues,
 } from "@/db/schema";
 import { getActiveAdminSession, isAdminSecretPath } from "@/lib/auth";
+import { detectDeviceType } from "@/lib/scan-telemetry";
 import { getPublicBaseUrl, RESERVED_SLUGS } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +88,7 @@ export default async function DynamicSlugCodePage(props: {
     if (lowerCode === "leads") {
       return (
         <ProtectedAdminLayout secretSegment={slug} activeNav="leads">
-          <LeadsPageContent />
+          <LeadsPageContent adminBasePath={`/${slug}`} />
         </ProtectedAdminLayout>
       );
     }
@@ -111,12 +115,18 @@ export default async function DynamicSlugCodePage(props: {
   }
 
   let destinationUrl: string | null = null;
+  let matchedVenueId: string | null = null;
+  let matchedPlaqueId: string | null = null;
   let pausedVenueName: string | null = null;
   let dbFailed = false;
 
   try {
     const db = getDb();
-    const result = await db.execute<{ target_url: string }>(sql`
+    const result = await db.execute<{
+      target_url: string;
+      venue_id: string;
+      plaque_id: string;
+    }>(sql`
       UPDATE plaques p
       SET scan_count = p.scan_count + 1,
           last_scanned_at = NOW()
@@ -125,12 +135,16 @@ export default async function DynamicSlugCodePage(props: {
         AND v.slug = ${lowerSlug}
         AND p.code = ${lowerCode}
         AND v.is_active = true
-      RETURNING COALESCE(p.target_url_override, v.target_url) AS target_url
+      RETURNING COALESCE(p.target_url_override, v.target_url) AS target_url,
+                v.id AS venue_id,
+                p.id AS plaque_id
     `);
 
     const row = result.rows[0];
     if (row?.target_url) {
       destinationUrl = row.target_url;
+      matchedVenueId = row.venue_id;
+      matchedPlaqueId = row.plaque_id;
     } else {
       const existingVenue = await db
         .select({ name: venues.name, isActive: venues.isActive })
@@ -147,7 +161,22 @@ export default async function DynamicSlugCodePage(props: {
     dbFailed = true;
   }
 
-  if (destinationUrl) {
+  if (destinationUrl && matchedVenueId) {
+    const reqHeaders = await headers();
+    const deviceType = detectDeviceType(reqHeaders.get("user-agent"));
+    const venueIdForLog = matchedVenueId;
+    const plaqueIdForLog = matchedPlaqueId;
+    after(async () => {
+      try {
+        await getDb().insert(scanEvents).values({
+          venueId: venueIdForLog,
+          plaqueId: plaqueIdForLog,
+          deviceType,
+        });
+      } catch (err) {
+        console.error("[telemetry] Failed logging scan_events:", err);
+      }
+    });
     redirect(destinationUrl);
   }
 
@@ -249,7 +278,11 @@ async function SecurityPageContent() {
   );
 }
 
-async function LeadsPageContent() {
+async function LeadsPageContent({
+  adminBasePath,
+}: {
+  adminBasePath: string;
+}) {
   if (!isDatabaseConfigured()) {
     return (
       <div className="bg-carbon index-dashed-void p-8 font-mono text-[12px] text-steel">
@@ -266,6 +299,7 @@ async function LeadsPageContent() {
 
   return (
     <LeadsConsole
+      adminBasePath={adminBasePath}
       initialLeads={rows.map((r) => ({
         id: r.id,
         venueName: r.venueName,

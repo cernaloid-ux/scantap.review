@@ -28,6 +28,7 @@ export async function POST(
     const body = (await request.json().catch(() => null)) as {
       code?: unknown;
       count?: unknown;
+      prefix?: unknown;
       targetUrlOverride?: unknown;
     } | null;
 
@@ -95,11 +96,23 @@ export async function POST(
       return NextResponse.json({ plaques: [created] }, { status: 201 });
     }
 
-    // Batch sequential creation
+    // Batch sequential creation (supports optional custom prefix like "t" -> t1, t2)
     const rawCount = Number(body.count ?? 1);
     const count = Number.isFinite(rawCount)
       ? Math.min(100, Math.max(1, Math.round(rawCount)))
       : 1;
+
+    const rawPrefix =
+      typeof body.prefix === "string" ? body.prefix.trim().toLowerCase() : "";
+    if (rawPrefix && (rawPrefix.length > 16 || !/^[a-z0-9-]+$/.test(rawPrefix))) {
+      return NextResponse.json(
+        {
+          error:
+            "Префикс может содержать только строчные латинские буквы, цифры и дефис (до 16 символов).",
+        },
+        { status: 400 }
+      );
+    }
 
     const existing = await db
       .select({ code: plaques.code })
@@ -108,16 +121,30 @@ export async function POST(
 
     const existingSet = new Set(existing.map((r) => r.code));
     let nextNum = 1;
-    for (const row of existing) {
-      if (/^\d+$/.test(row.code)) {
-        const parsed = Number.parseInt(row.code, 10);
-        if (parsed >= nextNum) nextNum = parsed + 1;
+    if (rawPrefix) {
+      const escaped = rawPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`^${escaped}(\\d+)$`);
+      for (const row of existing) {
+        const m = re.exec(row.code);
+        if (m) {
+          const parsed = Number.parseInt(m[1], 10);
+          if (parsed >= nextNum) nextNum = parsed + 1;
+        }
+      }
+    } else {
+      for (const row of existing) {
+        if (/^\d+$/.test(row.code)) {
+          const parsed = Number.parseInt(row.code, 10);
+          if (parsed >= nextNum) nextNum = parsed + 1;
+        }
       }
     }
 
     const toInsert: { venueId: string; code: string }[] = [];
     while (toInsert.length < count) {
-      const candidate = formatPlaqueCode(nextNum);
+      const candidate = rawPrefix
+        ? `${rawPrefix}${nextNum}`
+        : formatPlaqueCode(nextNum);
       nextNum += 1;
       if (!existingSet.has(candidate)) {
         existingSet.add(candidate);

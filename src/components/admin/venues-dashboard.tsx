@@ -63,6 +63,7 @@ export function VenuesDashboard({
   const [targetUrl, setTargetUrl] = useState("");
   const [plaqueMode, setPlaqueMode] = useState<"unique" | "shared">("unique");
   const [quantity, setQuantity] = useState(10);
+  const [prefix, setPrefix] = useState("");
   const [themePreset, setThemePreset] = useState<PlaqueThemePreset>("light");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -165,6 +166,7 @@ export function VenuesDashboard({
           targetUrl,
           plaqueMode,
           quantity,
+          prefix,
           designConfig,
         }),
       });
@@ -372,7 +374,7 @@ export function VenuesDashboard({
                     Уникальные коды (трекинг)
                   </div>
                   <div className="font-mono text-[11px] text-steel mt-0.5">
-                    /{slug || "slug"}/01, /02 … /{String(quantity).padStart(2, "0")}
+                    /{slug || "slug"}/{prefix ? `${prefix}1` : "01"}, /{prefix ? `${prefix}2` : "02"} … /{prefix ? `${prefix}${quantity}` : String(quantity).padStart(2, "0")}
                   </div>
                 </button>
                 <button
@@ -428,6 +430,17 @@ export function VenuesDashboard({
                   ))}
                 </div>
               </div>
+              {plaqueMode === "unique" ? (
+                <div className="mt-2.5">
+                  <input
+                    type="text"
+                    value={prefix}
+                    onChange={(e) => setPrefix(e.target.value.toLowerCase())}
+                    placeholder="Префикс кодов (пусто → 01, 02; напр. t → t1, t2)"
+                    className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                  />
+                </div>
+              ) : null}
             </div>
           </div>
 

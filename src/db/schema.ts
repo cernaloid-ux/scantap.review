@@ -123,6 +123,29 @@ export const orderLeads = pgTable(
   (table) => [index("order_leads_created_idx").on(table.createdAt)]
 );
 
+export type ScanDeviceType = "ios" | "android" | "desktop" | "other";
+
+export const scanEvents = pgTable(
+  "scan_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    venueId: uuid("venue_id")
+      .notNull()
+      .references(() => venues.id, { onDelete: "cascade" }),
+    plaqueId: uuid("plaque_id").references(() => plaques.id, {
+      onDelete: "set null",
+    }),
+    deviceType: text("device_type").$type<ScanDeviceType>().notNull(),
+    scannedAt: timestamp("scanned_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("scan_events_venue_scanned_idx").on(table.venueId, table.scannedAt),
+    index("scan_events_plaque_idx").on(table.plaqueId),
+  ]
+);
+
 export const venuesRelations = relations(venues, ({ many }) => ({
   plaques: many(plaques),
 }));
@@ -142,3 +165,4 @@ export type AuthLockoutRecord = typeof authLockouts.$inferSelect;
 export type AuthAuditLogRecord = typeof authAuditLogs.$inferSelect;
 export type AdminSessionRecord = typeof adminSessions.$inferSelect;
 export type OrderLeadRecord = typeof orderLeads.$inferSelect;
+export type ScanEventRecord = typeof scanEvents.$inferSelect;

@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, PlusCircle, RefreshCw, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import React, { useMemo, useState } from "react";
 import type { OrderLeadStatus } from "@/db/schema";
 
@@ -17,7 +18,7 @@ export interface OrderLeadItem {
 const STATUS_LABELS: Record<OrderLeadStatus, string> = {
   new: "Новая",
   in_progress: "В работе",
-  done: "Готово",
+  done: "Выполнена",
 };
 
 function fmtDate(iso: string): string {
@@ -32,13 +33,18 @@ function fmtDate(iso: string): string {
 
 export function LeadsConsole({
   initialLeads,
+  adminBasePath,
 }: {
   initialLeads: OrderLeadItem[];
+  adminBasePath: string;
 }) {
+  const router = useRouter();
   const [leads, setLeads] = useState<OrderLeadItem[]>(initialLeads);
   const [filter, setFilter] = useState<"all" | OrderLeadStatus>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [convertError, setConvertError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     if (filter === "all") return leads;
@@ -96,6 +102,30 @@ export function LeadsConsole({
     setTimeout(() => setCopiedId(null), 1500);
   }
 
+  async function handleConvertLead(id: string) {
+    setConvertingId(id);
+    setConvertError(null);
+    try {
+      const res = await fetch(`/api/admin/leads/${id}/convert`, {
+        method: "POST",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        venueId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.venueId) {
+        setConvertError(data.error || "Не удалось создать заведение.");
+        setConvertingId(null);
+        return;
+      }
+      router.push(`${adminBasePath}/venues/${data.venueId}`);
+      router.refresh();
+    } catch {
+      setConvertError("Сетевая ошибка при создании заведения.");
+      setConvertingId(null);
+    }
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-dashed border-graphite">
@@ -129,7 +159,7 @@ export function LeadsConsole({
             { id: "all", label: `Все (${counts.all})` },
             { id: "new", label: `Новые (${counts.new})` },
             { id: "in_progress", label: `В работе (${counts.in_progress})` },
-            { id: "done", label: `Готово (${counts.done})` },
+            { id: "done", label: `Выполнены (${counts.done})` },
           ] as const
         ).map((tab) => (
           <button
@@ -146,6 +176,12 @@ export function LeadsConsole({
           </button>
         ))}
       </div>
+
+      {convertError ? (
+        <div className="border border-dashed border-paper/60 bg-carbon px-3.5 py-2.5 font-mono text-[12px] text-paper">
+          {convertError}
+        </div>
+      ) : null}
 
       {/* Leads List */}
       {filtered.length === 0 ? (
@@ -197,7 +233,21 @@ export function LeadsConsole({
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-between lg:justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-dashed border-void">
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-dashed border-void">
+                <button
+                  type="button"
+                  disabled={convertingId === lead.id}
+                  onClick={() => handleConvertLead(lead.id)}
+                  className="index-pill-btn text-[11px] py-1.5 px-3"
+                >
+                  <PlusCircle size={13} />
+                  <span>
+                    {convertingId === lead.id
+                      ? "Создание..."
+                      : "Создать заведение"}
+                  </span>
+                </button>
+
                 <div className="inline-flex border border-dashed border-graphite bg-void p-0.5">
                   {(["new", "in_progress", "done"] as OrderLeadStatus[]).map(
                     (st) => (

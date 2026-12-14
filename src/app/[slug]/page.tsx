@@ -1,6 +1,8 @@
 import { desc, eq, sql } from "drizzle-orm";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
 import {
   VenuesDashboard,
@@ -8,8 +10,9 @@ import {
 } from "@/components/admin/venues-dashboard";
 import { RedirectStubView } from "@/components/redirect-stub";
 import { getDb, isDatabaseConfigured } from "@/db";
-import { plaques, venues } from "@/db/schema";
+import { plaques, scanEvents, venues } from "@/db/schema";
 import { isAdminSecretPath } from "@/lib/auth";
+import { detectDeviceType } from "@/lib/scan-telemetry";
 import { getPublicBaseUrl, RESERVED_SLUGS } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +81,7 @@ export default async function DynamicSlugPage(props: {
   }
 
   let destinationUrl: string | null = null;
+  let matchedVenueId: string | null = null;
   let pausedVenueName: string | null = null;
   let dbFailed = false;
 
@@ -90,9 +94,10 @@ export default async function DynamicSlugPage(props: {
         lastScannedAt: new Date(),
       })
       .where(andActiveSlug(lowerSlug))
-      .returning({ targetUrl: venues.targetUrl });
+      .returning({ id: venues.id, targetUrl: venues.targetUrl });
 
     if (updated.length > 0) {
+      matchedVenueId = updated[0].id;
       destinationUrl = updated[0].targetUrl;
     } else {
       const existing = await db
@@ -110,7 +115,21 @@ export default async function DynamicSlugPage(props: {
     dbFailed = true;
   }
 
-  if (destinationUrl) {
+  if (destinationUrl && matchedVenueId) {
+    const reqHeaders = await headers();
+    const deviceType = detectDeviceType(reqHeaders.get("user-agent"));
+    const venueIdForLog = matchedVenueId;
+    after(async () => {
+      try {
+        await getDb().insert(scanEvents).values({
+          venueId: venueIdForLog,
+          plaqueId: null,
+          deviceType,
+        });
+      } catch (err) {
+        console.error("[telemetry] Failed logging scan_events:", err);
+      }
+    });
     redirect(destinationUrl);
   }
 

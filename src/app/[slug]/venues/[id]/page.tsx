@@ -1,10 +1,14 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
+import type {
+  DailyScanPoint,
+  DeviceBreakdownPoint,
+} from "@/components/admin/venue-analytics";
 import { VenueDetailClient } from "@/components/admin/venue-detail-client";
 import { getDb, isDatabaseConfigured } from "@/db";
-import { plaques, venues } from "@/db/schema";
+import { plaques, scanEvents, venues } from "@/db/schema";
 import { isAdminSecretPath } from "@/lib/auth";
 import { getPublicBaseUrl } from "@/lib/validation";
 import { mergePlaqueDesign } from "@/types/plaque";
@@ -56,6 +60,64 @@ async function VenueDetailLoader({ slug, id }: { slug: string; id: string }) {
     .where(eq(plaques.venueId, id))
     .orderBy(asc(plaques.code));
 
+  // Query last 30 days scan_events grouped by UTC day & deviceType
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setUTCHours(0, 0, 0, 0);
+  thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 29);
+
+  const [dailyRows, deviceRows] = await Promise.all([
+    db
+      .select({
+        day: sql<string>`TO_CHAR(DATE_TRUNC('day', ${scanEvents.scannedAt} AT TIME ZONE 'UTC'), 'YYYY-MM-DD')`,
+        count: sql<number>`COUNT(*)::int`,
+      })
+      .from(scanEvents)
+      .where(
+        and(
+          eq(scanEvents.venueId, id),
+          gte(scanEvents.scannedAt, thirtyDaysAgo)
+        )
+      )
+      .groupBy(sql`DATE_TRUNC('day', ${scanEvents.scannedAt} AT TIME ZONE 'UTC')`),
+
+    db
+      .select({
+        deviceType: scanEvents.deviceType,
+        count: sql<number>`COUNT(*)::int`,
+      })
+      .from(scanEvents)
+      .where(eq(scanEvents.venueId, id))
+      .groupBy(scanEvents.deviceType),
+  ]);
+
+  const dailyMap = new Map(dailyRows.map((r) => [r.day, r.count]));
+  const dailyScans: DailyScanPoint[] = [];
+  for (let i = 0; i < 30; i += 1) {
+    const d = new Date(thirtyDaysAgo);
+    d.setUTCDate(thirtyDaysAgo.getUTCDate() + i);
+    const isoDay = d.toISOString().slice(0, 10);
+    const label = `${isoDay.slice(8, 10)}.${isoDay.slice(5, 7)}`;
+    dailyScans.push({
+      date: isoDay,
+      label,
+      count: dailyMap.get(isoDay) ?? 0,
+    });
+  }
+
+  const deviceOrder: DeviceBreakdownPoint["deviceType"][] = [
+    "ios",
+    "android",
+    "desktop",
+    "other",
+  ];
+  const deviceMap = new Map(deviceRows.map((r) => [r.deviceType, r.count]));
+  const deviceBreakdown: DeviceBreakdownPoint[] = deviceOrder
+    .map((dt) => ({
+      deviceType: dt,
+      count: deviceMap.get(dt) ?? 0,
+    }))
+    .filter((d) => d.count > 0);
+
   return (
     <VenueDetailClient
       initialVenue={{
@@ -76,6 +138,10 @@ async function VenueDetailLoader({ slug, id }: { slug: string; id: string }) {
         scanCount: p.scanCount,
         lastScannedAt: p.lastScannedAt,
       }))}
+      analytics={{
+        dailyScans,
+        deviceBreakdown,
+      }}
       publicBaseUrl={getPublicBaseUrl()}
       adminBasePath={`/${slug}`}
     />
