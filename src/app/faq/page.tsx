@@ -71,10 +71,10 @@ export default function FaqPage() {
             </h1>
             <p className="text-[16px] text-[#a7a7a7]">
               {locale === "ro"
-                ? "Tot ce trebuie să știți despre rășina 3D, dimensiunea 60×60 mm, prețurile în MDL și livrarea în Moldova."
+                ? "Tot ce trebuie să știți despre rășina 3D, dimensiunea 60×60 mm, prețurile în MDL și livrarea în Chișinău sau Moldova."
                 : locale === "en"
-                  ? "Everything about our 6×6 cm epoxy stickers, NFC + QR support, wholesale MDL pricing, and free delivery."
-                  : "Ответы про эпоксидную смолу 3D, размер 6×6 см, опт в MDL и бесплатную доставку по всей Молдове."}
+                  ? "Everything about our 6×6 cm epoxy stickers, NFC + QR support, wholesale MDL pricing, Chișinău delivery, and Nova Posta."
+                  : "Ответы про эпоксидную смолу 3D, размер 6×6 см, опт в MDL, бесплатную доставку по Кишинёву и отправку по Молдове через Nova Posta."}
             </p>
           </div>
 

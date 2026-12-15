@@ -113,9 +113,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "How much is shipping across Moldova, and how fast do you deliver?",
     },
     answer: {
-      ru: "Доставка полностью бесплатная (0 лей) по Кишинёву и абсолютно в любой город/населённый пункт Молдовы. Также доступен самовывоз из шоурума: Кишинёв, ул. Мирон Костин, 25.",
-      ro: "Livrarea este complet gratuită (0 lei) în Chișinău și în orice localitate din Moldova. De asemenea, puteți ridica comanda direct din showroom: Chișinău, str. Miron Costin 25.",
-      en: "Shipping is completely free (0 MDL) across Chișinău and anywhere in Moldova. Pickup is also available at our showroom: 25 Miron Costin St, Chișinău.",
+      ru: "Доставка по Кишинёву полностью бесплатная (0 лей). В остальные города и населённые пункты Молдовы заказы отправляем через службу Nova Posta. Также доступен самовывоз из шоурума: Кишинёв, ул. Мирон Костин, 25.",
+      ro: "Livrarea în Chișinău este complet gratuită (0 lei). În celelalte orașe și localități din Moldova expediem comenzile prin serviciul Nova Posta. De asemenea, puteți ridica comanda din showroom: Chișinău, str. Miron Costin 25.",
+      en: "Courier delivery within Chișinău is completely free (0 MDL). Orders to other cities and towns across Moldova are dispatched via Nova Posta. Pickup is also available at our showroom: 25 Miron Costin St, Chișinău.",
     },
   },
 ];

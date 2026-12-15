@@ -103,7 +103,7 @@ export default function CatalogPage() {
         title: product.title,
         imageSrc: product.media.src,
       },
-      1,
+      product.bundleQty ?? 1,
       true
     );
   }
@@ -157,7 +157,7 @@ export default function CatalogPage() {
                 </div>
                 <div className="rounded-[6px] border border-[#1e1e1e] bg-[#141414] px-3 py-2">
                   <div className="text-[#7c7c7c]">SHIPPING</div>
-                  <div className="text-[#6798ff] mt-0.5">0 MDL · MD</div>
+                  <div className="text-[#6798ff] mt-0.5">CHIȘINĂU 0 · NOVA POSTA</div>
                 </div>
               </div>
             </div>
@@ -397,56 +397,73 @@ export default function CatalogPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {filteredProducts.map((product) => (
-              <div
-                key={product.id}
-                className="dt-card overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative aspect-video bg-black border-b border-[#1e1e1e]">
-                    <img
-                      src={product.media.src}
-                      alt={product.title[locale]}
-                      className="w-full h-full object-cover"
-                    />
-                    <span className="absolute top-2.5 left-2.5 dt-tag bg-[#0a0a0a]/90 text-white">
-                      {product.badge[locale]}
-                    </span>
-                  </div>
+            {filteredProducts.map((product) => {
+              const bundleQty = product.bundleQty ?? 1;
+              const isBundle = bundleQty > 1;
+              const baseCardPrice = 300 * bundleQty;
+              const wholesaleBundleTotal =
+                calculateCartSummary([{ quantity: bundleQty }]).totalMdl;
+              const bundleSubLabel =
+                locale === "ro"
+                  ? `${bundleQty}×300 lei · în coș ${wholesaleBundleTotal}`
+                  : locale === "en"
+                    ? `${bundleQty}×300 MDL · tier ${wholesaleBundleTotal}`
+                    : `${bundleQty}×300 лей · опт ${wholesaleBundleTotal}`;
 
-                  <div className="p-4 space-y-2">
-                    <div className="font-mono text-[11px] text-[#6798ff]">
-                      {product.dimensionsLabel}
-                    </div>
-                    <h3 className="text-[16px] font-medium text-white leading-[1.3]">
-                      {product.title[locale]}
-                    </h3>
-                    <p className="text-[13px] leading-[1.5] text-[#a7a7a7]">
-                      {product.subtitle[locale]}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 pt-3 border-t border-[#1e1e1e] flex items-center justify-between gap-2">
+              return (
+                <div
+                  key={product.id}
+                  className="dt-card overflow-hidden flex flex-col justify-between"
+                >
                   <div>
-                    <div className="font-mono text-[14px] font-semibold text-white">
-                      300 {t.common.mdlUnit}
+                    <div className="relative aspect-video bg-black border-b border-[#1e1e1e]">
+                      <img
+                        src={product.media.src}
+                        alt={product.title[locale]}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-2.5 left-2.5 dt-tag bg-[#0a0a0a]/90 text-white">
+                        {product.badge[locale]}
+                      </span>
                     </div>
-                    <div className="font-mono text-[10px] text-[#a7a7a7]">
-                      {t.common.fromPrice}
+
+                    <div className="p-4 space-y-2">
+                      <div className="font-mono text-[11px] text-[#6798ff]">
+                        {product.dimensionsLabel}
+                      </div>
+                      <h3 className="text-[16px] font-medium text-white leading-[1.3]">
+                        {product.title[locale]}
+                      </h3>
+                      <p className="text-[13px] leading-[1.5] text-[#a7a7a7]">
+                        {product.subtitle[locale]}
+                      </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAddProduct(product)}
-                    className="dt-btn-primary text-[12px] py-2 px-3"
-                  >
-                    <Plus size={13} />
-                    <span>{t.common.addToCart}</span>
-                  </button>
+
+                  <div className="p-4 pt-3 border-t border-[#1e1e1e] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[14px] font-semibold text-white">
+                        {baseCardPrice} {t.common.mdlUnit}
+                      </div>
+                      <div className="font-mono text-[10px] leading-snug text-[#a7a7a7]">
+                        {isBundle ? bundleSubLabel : t.common.fromPrice}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAddProduct(product)}
+                      className="dt-btn-primary text-[12px] py-2 px-2.5 shrink-0 whitespace-nowrap"
+                    >
+                      <Plus size={13} />
+                      <span>
+                        {t.common.addToCart}
+                        {isBundle ? ` (${bundleQty})` : ""}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-10 dt-card p-5 flex flex-wrap items-center justify-between gap-4 font-mono text-[12px] text-[#a7a7a7]">

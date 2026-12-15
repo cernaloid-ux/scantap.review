@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     template: "%s · scantap.review",
   },
   description:
-    "Компактные 3D-стикеры 60×60 мм из эпоксидной смолы с NFC NTAG213 и QR-кодом. Увеличьте число 5★ отзывов на Google Картах и TripAdvisor. Бесплатная доставка по всей Молдове.",
+    "Компактные 3D-стикеры 60×60 мм из эпоксидной смолы с NFC NTAG213 и QR-кодом. Увеличьте число 5★ отзывов на Google Картах и TripAdvisor. Бесплатная доставка по Кишинёву, по Молдове — Nova Posta.",
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://scantap.review"
   ),

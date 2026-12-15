@@ -70,10 +70,10 @@ export default function ContactsPage() {
             <p className="text-[16px] leading-[1.6] text-[#a7a7a7]">
               {t.common.freeDeliveryMd}.{" "}
               {locale === "ro"
-                ? "Ridicare personală disponibilă la showroom-ul nostru din Chișinău sau livrare rapidă prin curier."
+                ? "Ridicare personală la showroom-ul din Chișinău, curier gratuit în Chișinău sau livrare prin Nova Posta în toată Moldova."
                 : locale === "en"
-                  ? "Pick up samples directly at our Chișinău showroom or request free courier shipping nationwide."
-                  : "Заберите стикеры лично в Кишинёве или закажите бесплатную курьерскую доставку в любой город Молдовы."}
+                  ? "Pick up samples at our Chișinău showroom, enjoy free courier delivery in Chișinău, or order nationwide via Nova Posta."
+                  : "Заберите стикеры в шоуруме в Кишинёве, закажите бесплатную доставку по Кишинёву или отправку в любой город Молдовы через Nova Posta."}
             </p>
 
             {/* Contact Info Cards */}
@@ -112,7 +112,7 @@ export default function ContactsPage() {
                     {t.cart.delivery}
                   </div>
                   <div className="text-[15px] text-white mt-0.5">
-                    {t.common.freeDeliveryMd} — 0 {t.common.mdlUnit}
+                    {t.common.freeDeliveryMd}
                   </div>
                 </div>
               </div>

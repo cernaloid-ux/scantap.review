@@ -156,7 +156,7 @@ export default function PricingPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="inline-flex items-center gap-2 text-[13px] text-white">
                   <Truck size={15} className="text-[#6798ff]" />
-                  <span>{t.common.freeDeliveryMd} (0 {t.common.mdlUnit})</span>
+                  <span>{t.common.freeDeliveryMd}</span>
                 </div>
 
                 <button

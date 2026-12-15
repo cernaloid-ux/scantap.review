@@ -5,6 +5,7 @@ export const SUPPORTED_LOCALES: Locale[] = ["ru", "ro", "en"];
 
 export interface NavDictionary {
   promo: string;
+  promoMobile: string;
   promoCta: string;
   catalog: string;
   platforms: string;

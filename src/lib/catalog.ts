@@ -9,6 +9,7 @@ export interface CatalogProduct {
   platform: SkuPlatform;
   shape: SkuShape;
   color: SkuColor;
+  bundleQty?: number;
   media: MediaAsset;
   containMedia?: boolean;
   dimensionsLabel: string;
@@ -173,22 +174,23 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     platform: "google",
     shape: "square",
     color: "black",
+    bundleQty: 4,
     media: MEDIA.productComboGrid,
-    dimensionsLabel: "60 × 60 мм · Сет",
+    dimensionsLabel: "60 × 60 мм · 4 шт.",
     title: {
-      ru: "Микс-сет Google + TripAdvisor",
-      ro: "Set Mix Google + TripAdvisor",
-      en: "Google + TripAdvisor Combo Pack",
+      ru: "Микс-сет Google + TripAdvisor (4 шт.)",
+      ro: "Set Mix Google + TripAdvisor (4 buc.)",
+      en: "Google + TripAdvisor Mix Set (4 pcs)",
     },
     subtitle: {
-      ru: "Суммируйте разные платформы в корзине — оптовая скидка действует на общее количество.",
-      ro: "Combinați ambele platforme în coș — reducerea de volum se aplică pe cantitatea totală.",
-      en: "Mix platforms and shapes in your cart — wholesale price tiers apply to total quantity.",
+      ru: "Набор из 4 стикеров (2 Google + 2 TripAdvisor): 300 лей/шт. × 4 = 1200 лей (в корзине срабатывает опт от 3 шт.).",
+      ro: "Set de 4 autocolante (2 Google + 2 TripAdvisor): 300 lei/buc. × 4 = 1200 lei (reducerea de volum se aplică în coș).",
+      en: "4-sticker pack (2 Google + 2 TripAdvisor): 300 MDL/pc × 4 = 1200 MDL (bulk discount unlocks automatically in cart).",
     },
     badge: {
-      ru: "ОПТ ОТ 3 ШТ",
-      ro: "EN-GROS 3+",
-      en: "BUNDLE TIER",
+      ru: "СЕТ 4 ШТ",
+      ro: "SET 4 BUC",
+      en: "4-PACK SET",
     },
   },
   {
