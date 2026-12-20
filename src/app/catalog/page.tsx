@@ -48,7 +48,11 @@ export default function CatalogPage() {
       return MEDIA.productCustomLogoExample;
     }
     if (platform === "tripadvisor") {
-      if (shape === "round") return MEDIA.productTripadvisorBlackRound;
+      if (shape === "round") {
+        return color === "white"
+          ? MEDIA.productTripadvisorWhiteRound
+          : MEDIA.productTripadvisorBlackRound;
+      }
       return color === "white"
         ? MEDIA.productTripadvisorWhiteSquare
         : MEDIA.productTripadvisorBlackSquare;

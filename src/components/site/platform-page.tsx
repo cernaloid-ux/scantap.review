@@ -63,7 +63,11 @@ export function PlatformPage({
       <section className="dt-wrap py-12 sm:py-20">
         <h2 className="dt-heading mb-4">{t.catalog.skuSectionTitle}</h2>
         <p className="text-dt-ash mb-8">{t.home.tierSub}</p>
-        <div className="grid md:grid-cols-3 gap-6">
+        <div
+          className={`grid gap-6 ${
+            models.length >= 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"
+          }`}
+        >
           {models.map((item) => (
             <article
               key={item.id}

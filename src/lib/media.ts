@@ -88,6 +88,11 @@ export const MEDIA = {
     width: 1000,
     height: 563,
   },
+  productTripadvisorWhiteRound: {
+    src: "/images/optimized/product-tripadvisor-white-round.webp",
+    width: 1000,
+    height: 563,
+  },
   productTripadvisorRoundAlt: {
     src: "/images/optimized/product-tripadvisor-round-alt.webp",
     width: 1000,

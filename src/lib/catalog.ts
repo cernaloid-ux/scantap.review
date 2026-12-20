@@ -171,6 +171,29 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     },
   },
   {
+    id: "tripadvisor-white-round",
+    platform: "tripadvisor",
+    shape: "round",
+    color: "white",
+    media: MEDIA.productTripadvisorWhiteRound,
+
+    title: {
+      ru: "TripAdvisor 3D · Белый круг Ø6 см",
+      ro: "TripAdvisor 3D · Cerc alb Ø6 cm",
+      en: "TripAdvisor 3D · White Round Ø6 cm",
+    },
+    subtitle: {
+      ru: "Белый круглый диск Ø60 мм из 3D-смолы со встроенным NFC NTAG213 и QR для TripAdvisor.",
+      ro: "Disc alb rotund Ø60 mm din rășină 3D cu cip NFC NTAG213 și QR pentru TripAdvisor.",
+      en: "Clean white Ø60 mm circular 3D resin plaque with built-in NFC NTAG213 and QR for TripAdvisor.",
+    },
+    badge: {
+      ru: "КРУГ Ø6 СМ",
+      ro: "CERC Ø6 CM",
+      en: "ROUND Ø6 CM",
+    },
+  },
+  {
     id: MIX_SKU,
     platform: "mix",
     shape: "square",

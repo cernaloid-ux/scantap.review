@@ -14,6 +14,7 @@ import {
   type SkuPlatform,
   type SkuShape,
 } from "@/lib/catalog";
+import { MEDIA } from "@/lib/media";
 import { calculateCartSummary } from "@/lib/pricing";
 
 export interface CartItem {
@@ -54,9 +55,19 @@ function readCartSnapshot(): CartItem[] {
     }
     const parsed = JSON.parse(raw) as unknown;
     cachedParsed = Array.isArray(parsed)
-      ? (parsed as CartItem[]).flatMap((item): CartItem[] =>
-          item.skuId === MIX_SKU ? mixParts(item.quantity).map(withId) : [item],
-        )
+      ? (parsed as CartItem[]).flatMap((item): CartItem[] => {
+          if (item.skuId === MIX_SKU) return mixParts(item.quantity).map(withId);
+          if (
+            item.platform === "tripadvisor" &&
+            item.shape === "round" &&
+            item.color === "white"
+          ) {
+            return [
+              { ...item, imageSrc: MEDIA.productTripadvisorWhiteRound.src },
+            ];
+          }
+          return [item];
+        })
       : EMPTY_CART;
     return cachedParsed;
   } catch {
