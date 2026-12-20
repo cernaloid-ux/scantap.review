@@ -7,7 +7,13 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { SkuColor, SkuPlatform, SkuShape } from "@/lib/catalog";
+import {
+  MIX_SKU,
+  mixParts,
+  type SkuColor,
+  type SkuPlatform,
+  type SkuShape,
+} from "@/lib/catalog";
 import { calculateCartSummary } from "@/lib/pricing";
 
 export interface CartItem {
@@ -27,6 +33,15 @@ const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedParsed: CartItem[] = EMPTY_CART;
 
+function withId<
+  T extends Pick<CartItem, "skuId" | "platform" | "shape" | "color">,
+>(item: T) {
+  return {
+    ...item,
+    id: [item.skuId, item.platform, item.shape, item.color].join(":"),
+  };
+}
+
 function readCartSnapshot(): CartItem[] {
   if (typeof window === "undefined") return EMPTY_CART;
   try {
@@ -38,9 +53,14 @@ function readCartSnapshot(): CartItem[] {
       return EMPTY_CART;
     }
     const parsed = JSON.parse(raw) as unknown;
-    cachedParsed = Array.isArray(parsed) ? (parsed as CartItem[]) : EMPTY_CART;
+    cachedParsed = Array.isArray(parsed)
+      ? (parsed as CartItem[]).flatMap((item): CartItem[] =>
+          item.skuId === MIX_SKU ? mixParts(item.quantity).map(withId) : [item],
+        )
+      : EMPTY_CART;
     return cachedParsed;
   } catch {
+    cachedParsed = EMPTY_CART;
     return EMPTY_CART;
   }
 }
@@ -74,15 +94,18 @@ function subscribe(cb: () => void) {
   };
 }
 
+type CartProduct = Omit<CartItem, "id" | "quantity">;
+
 interface CartContextValue {
   items: CartItem[];
+  ready: boolean;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
   addItem: (
-    item: Omit<CartItem, "id" | "quantity">,
+    item: CartProduct | { skuId: typeof MIX_SKU; platform: "mix" },
     qty?: number,
-    openAfter?: boolean
+    openAfter?: boolean,
   ) => void;
   updateQuantity: (id: string, qty: number) => void;
   removeItem: (id: string) => void;
@@ -93,11 +116,12 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const items = useSyncExternalStore(
+  const snapshot = useSyncExternalStore<CartItem[] | null>(
     subscribe,
     readCartSnapshot,
-    () => EMPTY_CART
+    () => null,
   );
+  const items = snapshot ?? EMPTY_CART;
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const summary = useMemo(() => calculateCartSummary(items), [items]);
@@ -105,21 +129,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContextValue>(
     () => ({
       items,
+      ready: snapshot !== null,
       isDrawerOpen,
       openDrawer: () => setIsDrawerOpen(true),
       closeDrawer: () => setIsDrawerOpen(false),
       addItem: (payload, qty = 1, openAfter = true) => {
         const cleanQty = Math.max(1, Math.min(500, Math.floor(qty)));
-        const id = `${payload.skuId}:${payload.platform}:${payload.shape}:${payload.color}`;
-        const current = readCartSnapshot();
-        const existing = current.find((i) => i.id === id);
-        const next = existing
-          ? current.map((i) =>
-              i.id === id
-                ? { ...i, quantity: Math.min(500, i.quantity + cleanQty) }
-                : i
-            )
-          : [...current, { ...payload, id, quantity: cleanQty }];
+        const additions =
+          payload.platform === "mix"
+            ? mixParts(cleanQty)
+            : [{ ...payload, quantity: cleanQty }];
+        const next = [...readCartSnapshot()];
+        for (const line of additions.map(withId)) {
+          const index = next.findIndex((i) => i.id === line.id);
+          if (index === -1) next.push(line);
+          else
+            next[index] = {
+              ...line,
+              quantity: Math.min(500, next[index].quantity + line.quantity),
+            };
+        }
         writeCartSnapshot(next);
         if (openAfter) setIsDrawerOpen(true);
       },
@@ -132,8 +161,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         writeCartSnapshot(
           current.map((i) =>
-            i.id === id ? { ...i, quantity: Math.min(500, cleanQty) } : i
-          )
+            i.id === id ? { ...i, quantity: Math.min(500, cleanQty) } : i,
+          ),
         );
       },
       removeItem: (id) => {
@@ -145,7 +174,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       },
       summary,
     }),
-    [items, isDrawerOpen, summary]
+    [items, snapshot, isDrawerOpen, summary],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

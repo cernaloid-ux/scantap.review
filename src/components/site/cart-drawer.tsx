@@ -1,39 +1,46 @@
 "use client";
 
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, Truck, X } from "lucide-react";
+import Image from "next/image";
+import {
+  ArrowRight,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import React from "react";
+import { Drawer } from "./drawer";
+import { formatUnitPrices } from "@/lib/pricing";
 import { useCart } from "@/components/cart/cart-context";
 import { useI18n } from "@/i18n/provider";
 
 export function CartDrawer() {
-  const { items, isDrawerOpen, closeDrawer, updateQuantity, removeItem, summary } =
-    useCart();
+  const {
+    items,
+    isDrawerOpen,
+    closeDrawer,
+    updateQuantity,
+    removeItem,
+    summary,
+  } = useCart();
   const { locale, t } = useI18n();
 
   if (!isDrawerOpen) return null;
 
   const progressText =
     summary.nextTier.nextTierMinQty === null
-      ? t.cart.progressMax
+      ? t.cart.progressMax.replace(
+          "{price}",
+          formatUnitPrices(summary.prices, t.cart),
+        )
       : t.cart.progressRemaining
           .replace("{count}", String(summary.nextTier.missingQty))
-          .replace("{price}", String(summary.nextTier.nextTierPriceMdl));
+          .replace("{price}", formatUnitPrices(summary.nextPrices, t.cart));
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.cart.drawerTitle}
-    >
-      <button
-        type="button"
-        onClick={closeDrawer}
-        className="flex-1 bg-black/80 cursor-pointer"
-        aria-label="Close"
-      />
-
+    <Drawer close={closeDrawer} label={t.cart.drawerTitle}>
       <aside className="w-full max-w-[440px] bg-[#0a0a0a] border-l border-[#1e1e1e] flex flex-col h-full">
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-[#1e1e1e] flex items-center justify-between gap-3">
@@ -43,7 +50,7 @@ export function CartDrawer() {
               {t.cart.drawerTitle}
             </h2>
             {summary.totalQuantity > 0 ? (
-              <span className="font-mono text-[11px] rounded-[4px] bg-[#141414] border border-[#313131] px-2 py-0.5 text-[#a7a7a7]">
+              <span className="font-mono text-[12px] rounded-[4px] bg-[#141414] border border-[#313131] px-2 py-0.5 text-[#a7a7a7]">
                 {summary.totalQuantity}
               </span>
             ) : null}
@@ -51,7 +58,8 @@ export function CartDrawer() {
           <button
             type="button"
             onClick={closeDrawer}
-            className="w-8 h-8 rounded-[6px] border border-[#313131] bg-[#141414] flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
+            aria-label={t.cart.close}
+            className="w-8 h-8 rounded-[8px] border border-[#313131] bg-[#141414] flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -60,7 +68,7 @@ export function CartDrawer() {
         {/* Wholesale Tier Progress Bar */}
         {summary.totalQuantity > 0 ? (
           <div className="px-5 py-3 bg-[#141414] border-b border-[#1e1e1e] space-y-2">
-            <div className="font-mono text-[11px] text-white">
+            <div className="font-mono text-[12px] text-white">
               {progressText}
             </div>
             <div className="w-full h-1.5 rounded-full bg-[#1e1e1e] overflow-hidden">
@@ -94,33 +102,38 @@ export function CartDrawer() {
               </Link>
             </div>
           ) : (
-            items.map((item) => (
+            items.map((item, index) => (
               <div
                 key={item.id}
                 className="dt-card p-3 flex items-center gap-3.5"
               >
-                <img
+                <Image
+                  unoptimized
+                  width={64}
+                  height={64}
                   src={item.imageSrc}
                   alt={item.title[locale]}
-                  className="w-16 h-16 rounded-[6px] object-cover border border-[#313131] shrink-0 bg-black"
+                  className="w-16 h-16 rounded-[8px] object-cover border border-[#313131] shrink-0 bg-black"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-medium text-white truncate">
+                  <div className="text-[13px] font-medium text-white">
                     {item.title[locale]}
                   </div>
-                  <div className="font-mono text-[11px] text-[#a7a7a7] mt-0.5">
-                    {item.shape === "round" ? t.common.round6x6 : t.common.square6x6}{" "}
-                    · {summary.unitPriceMdl} {t.common.perPiece}
+                  <div className="font-mono text-[12px] text-[#a7a7a7] mt-0.5">
+                    {item.shape === "round"
+                      ? t.common.round6x6
+                      : t.common.square6x6}{" "}
+                    · {summary.unitPrices[index]} {t.common.perPiece}
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-2.5">
-                    <div className="inline-flex items-center rounded-[6px] border border-[#313131] bg-[#0a0a0a]">
+                    <div className="inline-flex items-center rounded-[8px] border border-[#313131] bg-[#0a0a0a]">
                       <button
                         type="button"
                         onClick={() =>
                           updateQuantity(item.id, item.quantity - 1)
                         }
-                        className="w-7 h-7 flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
-                        aria-label="Decrease"
+                        className="w-9 h-9 flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
+                        aria-label={t.cart.decrease}
                       >
                         <Minus size={12} />
                       </button>
@@ -132,8 +145,8 @@ export function CartDrawer() {
                         onClick={() =>
                           updateQuantity(item.id, item.quantity + 1)
                         }
-                        className="w-7 h-7 flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
-                        aria-label="Increase"
+                        className="w-9 h-9 flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
+                        aria-label={t.cart.increase}
                       >
                         <Plus size={12} />
                       </button>
@@ -142,7 +155,7 @@ export function CartDrawer() {
                     <button
                       type="button"
                       onClick={() => removeItem(item.id)}
-                      className="text-[#7c7c7c] hover:text-white p-1 cursor-pointer"
+                      className="text-[#a7a7a7] hover:text-white p-1 cursor-pointer"
                       title={t.cart.removeItem}
                     >
                       <Trash2 size={14} />
@@ -156,7 +169,7 @@ export function CartDrawer() {
 
         {/* Footer Totals */}
         {items.length > 0 ? (
-          <div className="p-5 border-t border-[#1e1e1e] bg-[#141414] space-y-3">
+          <div className="p-4 border-t border-[#1e1e1e] bg-[#141414] space-y-3">
             <div className="space-y-1.5 text-[13px]">
               <div className="flex justify-between gap-3 text-[#a7a7a7]">
                 <span>{t.cart.qtyTotal}</span>
@@ -166,8 +179,8 @@ export function CartDrawer() {
               </div>
               <div className="flex justify-between gap-3 text-[#a7a7a7]">
                 <span>{t.cart.unitPrice}</span>
-                <span className="font-mono text-[#6798ff] shrink-0 text-right">
-                  {summary.unitPriceMdl} {t.common.perPiece}
+                <span className="text-[#6798ff] text-right text-sm">
+                  {formatUnitPrices(summary.prices, t.cart)} {t.common.perPiece}
                 </span>
               </div>
               {summary.savingsMdl > 0 ? (
@@ -209,6 +222,6 @@ export function CartDrawer() {
           </div>
         ) : null}
       </aside>
-    </div>
+    </Drawer>
   );
 }

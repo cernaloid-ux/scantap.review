@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { ArrowRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import React from "react";
@@ -25,19 +26,23 @@ export default function IndustriesPage() {
                     : "8 ОТРАСЛЕЙ БИЗНЕСА"}
               </span>
             </div>
-            <h1 className="text-[36px] sm:text-[54px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
-              {locale === "ro"
-                ? "Unde funcționează cel mai bine autocolantele 3D 6×6 cm"
-                : locale === "en"
-                  ? "Tailored 6×6 cm Placements Across Hospitality & Retail"
-                  : "Где компактные 3D-стикеры 6×6 см приносят максимум отзывов"}
+            <h1 className="text-[36px] sm:text-[56px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
+              {
+                {
+                  ru: "Где разместить табличку ScanTap",
+                  ro: "Unde să amplasați plăcuța ScanTap",
+                  en: "Where to place a ScanTap plaque",
+                }[locale]
+              }
             </h1>
             <p className="text-[16px] leading-[1.6] text-[#a7a7a7]">
-              {locale === "ro"
-                ? "Fotografii reale în locații din restaurante, cafenele, frizerii, clinici, hoteluri și showroom-uri."
-                : locale === "en"
-                  ? "Explore real-world setups across restaurants, specialty coffee bars, barber stations, hotels, and clinics."
-                  : "Показываем реальные сценарии установки в ресторанах, кофейнях, барбершопах, клиниках, автодетейлинге и шоурумах."}
+              {
+                {
+                  ru: "Примеры для разных заведений. Проверьте доступность QR с места гостя.",
+                  ro: "Exemple pentru diferite locații. Verificați codul QR din locul clientului.",
+                  en: "Placement examples. Check that guests can reach the QR code.",
+                }[locale]
+              }
             </p>
           </div>
 
@@ -49,7 +54,10 @@ export default function IndustriesPage() {
               >
                 <div>
                   <div className="relative aspect-[16/9] bg-black border-b border-[#1e1e1e]">
-                    <img
+                    <Image
+                      unoptimized
+                      width={industry.media.width}
+                      height={industry.media.height}
                       src={industry.media.src}
                       alt={industry.title[locale]}
                       className="w-full h-full object-cover"
@@ -64,9 +72,6 @@ export default function IndustriesPage() {
                     <span className="absolute top-3 left-3 dt-tag bg-[#0a0a0a]/90 text-[#6798ff]">
                       {industry.tag[locale]}
                     </span>
-                    <span className="absolute bottom-3 left-3 font-mono text-[11px] text-white">
-                      {industry.recommendedQty}
-                    </span>
                   </div>
 
                   <div className="p-6 space-y-3">
@@ -76,7 +81,7 @@ export default function IndustriesPage() {
                     <p className="text-[14px] leading-[1.6] text-[#a7a7a7]">
                       {industry.description[locale]}
                     </p>
-                    <div className="pt-2 flex items-start gap-2 font-mono text-[11px] text-[#6798ff]">
+                    <div className="pt-2 flex items-start gap-2 font-mono text-[12px] text-[#6798ff]">
                       <MapPin size={13} className="shrink-0 mt-0.5" />
                       <span>{industry.placement[locale]}</span>
                     </div>
@@ -84,7 +89,10 @@ export default function IndustriesPage() {
                 </div>
 
                 <div className="px-6 pb-6 pt-2">
-                  <Link href="/catalog" className="dt-btn-secondary w-full justify-center">
+                  <Link
+                    href="/catalog"
+                    className="dt-btn-secondary w-full justify-center"
+                  >
                     <span>{t.common.goToCatalog}</span>
                     <ArrowRight size={14} />
                   </Link>

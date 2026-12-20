@@ -6,13 +6,13 @@ export type SkuColor = "black" | "white" | "custom";
 
 export interface CatalogProduct {
   id: string;
-  platform: SkuPlatform;
+  platform: SkuPlatform | "mix";
   shape: SkuShape;
   color: SkuColor;
   bundleQty?: number;
   media: MediaAsset;
   containMedia?: boolean;
-  dimensionsLabel: string;
+
   title: {
     ru: string;
     ro: string;
@@ -30,6 +30,7 @@ export interface CatalogProduct {
   };
 }
 
+export const MIX_SKU = "combo-google-tripadvisor";
 export const CATALOG_PRODUCTS: CatalogProduct[] = [
   {
     id: "google-black-square",
@@ -37,7 +38,7 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "square",
     color: "black",
     media: MEDIA.productGoogleBlackSquare,
-    dimensionsLabel: "60 × 60 мм · R5",
+
     title: {
       ru: "Google Отзывы 3D · Чёрный квадрат",
       ro: "Recenzii Google 3D · Pătrat negru",
@@ -46,12 +47,12 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     subtitle: {
       ru: "Чёрная глянцевая база, объёмная 3D-линза из смолы, NTAG213 + контрастный QR.",
       ro: "Bază neagră lucioasă, lentilă 3D din rășină epoxidică, cip NTAG213 + QR cu contrast ridicat.",
-      en: "Matte black core sealed under clear 3D epoxy resin dome, NTAG213 + high-contrast QR.",
+      en: "Glossy black base sealed under clear 3D epoxy resin dome, NTAG213 + high-contrast QR.",
     },
     badge: {
-      ru: "ХИТ ПРОДАЖ",
-      ro: "CEL MAI VÂNDUT",
-      en: "BESTSELLER",
+      ru: "ЧЁРНЫЙ",
+      ro: "NEGRU",
+      en: "BLACK",
     },
   },
   {
@@ -60,7 +61,7 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "square",
     color: "white",
     media: MEDIA.productGoogleWhiteSquare,
-    dimensionsLabel: "60 × 60 мм · R5",
+
     title: {
       ru: "Google Отзывы 3D · Белый квадрат",
       ro: "Recenzii Google 3D · Pătrat alb",
@@ -83,16 +84,16 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "round",
     color: "white",
     media: MEDIA.sceneBeautySalon,
-    dimensionsLabel: "Ø 60 мм · Круг",
+
     title: {
       ru: "Google Отзывы 3D · Белый круг Ø6 см",
       ro: "Recenzii Google 3D · Cerc alb Ø6 cm",
       en: "Google Reviews 3D · White Round Ø6 cm",
     },
     subtitle: {
-      ru: "Круглая полимерная форма Ø60 мм с 5 золотыми звёздами и мгновенным NFC.",
-      ro: "Formă rotundă din rășină Ø60 mm cu 5 stele aurii și chip NFC instantaneu.",
-      en: "Circular Ø60 mm 3D domed sticker with metallic stars and instant zero-app NFC.",
+      ru: "Круглая табличка Ø60 мм с NFC и QR для Google Карт.",
+      ro: "Plăcuță rotundă Ø60 mm cu NFC și QR pentru Google Maps.",
+      en: "Round Ø60 mm plaque with NFC and QR for Google Maps.",
     },
     badge: {
       ru: "КРУГ Ø6 СМ",
@@ -106,14 +107,14 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "square",
     color: "black",
     media: MEDIA.productTripadvisorBlackSquare,
-    dimensionsLabel: "60 × 60 мм · R5",
+
     title: {
       ru: "TripAdvisor 3D · Чёрный квадрат",
       ro: "TripAdvisor 3D · Pătrat negru",
       en: "TripAdvisor 3D · Black Square",
     },
     subtitle: {
-      ru: "Официальный изумрудный акцент TripAdvisor для ресторанов, винотек и бутик-отелей.",
+      ru: "Изумрудный акцент TripAdvisor для ресторанов, винотек и бутик-отелей.",
       ro: "Design negru cu simbolul TripAdvisor pentru restaurante, crame și hoteluri boutique.",
       en: "Midnight black plaque with TripAdvisor owl badge engineered for hospitality venues.",
     },
@@ -129,7 +130,7 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "square",
     color: "white",
     media: MEDIA.productTripadvisorWhiteSquare,
-    dimensionsLabel: "60 × 60 мм · R5",
+
     title: {
       ru: "TripAdvisor 3D · Белый квадрат",
       ro: "TripAdvisor 3D · Pătrat alb",
@@ -152,7 +153,7 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "round",
     color: "black",
     media: MEDIA.productTripadvisorBlackRound,
-    dimensionsLabel: "Ø 60 мм · Круг",
+
     title: {
       ru: "TripAdvisor 3D · Чёрный круг Ø6 см",
       ro: "TripAdvisor 3D · Cerc negru Ø6 cm",
@@ -170,22 +171,22 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     },
   },
   {
-    id: "combo-google-tripadvisor",
-    platform: "google",
+    id: MIX_SKU,
+    platform: "mix",
     shape: "square",
     color: "black",
     bundleQty: 4,
     media: MEDIA.productComboGrid,
-    dimensionsLabel: "60 × 60 мм · 4 шт.",
+
     title: {
       ru: "Микс-сет Google + TripAdvisor (4 шт.)",
       ro: "Set Mix Google + TripAdvisor (4 buc.)",
       en: "Google + TripAdvisor Mix Set (4 pcs)",
     },
     subtitle: {
-      ru: "Набор из 4 стикеров (2 Google + 2 TripAdvisor): 300 лей/шт. × 4 = 1200 лей (в корзине срабатывает опт от 3 шт.).",
-      ro: "Set de 4 autocolante (2 Google + 2 TripAdvisor): 300 lei/buc. × 4 = 1200 lei (reducerea de volum se aplică în coș).",
-      en: "4-sticker pack (2 Google + 2 TripAdvisor): 300 MDL/pc × 4 = 1200 MDL (bulk discount unlocks automatically in cart).",
+      ru: "Набор из 4 стикеров (2 Google + 2 TripAdvisor). Оптовая скидка уже учтена.",
+      ro: "Set de 4 autocolante (2 Google + 2 TripAdvisor). Reducerea de volum este inclusă.",
+      en: "4-sticker pack (2 Google + 2 TripAdvisor). Bulk discount included.",
     },
     badge: {
       ru: "СЕТ 4 ШТ",
@@ -199,7 +200,7 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     shape: "square",
     color: "custom",
     media: MEDIA.productCustomLogoExample,
-    dimensionsLabel: "60 × 60 мм · Кастом",
+
     title: {
       ru: "Фирменный 3D-стикер с вашим логотипом",
       ro: "Autocolant 3D personalizat cu logo-ul dvs.",
@@ -217,3 +218,30 @@ export const CATALOG_PRODUCTS: CatalogProduct[] = [
     },
   },
 ];
+
+// Older saved carts stored a mixed set as four Google plaques.
+// Keep the original quantity even when a shopper edited that old line.
+export function mixParts(quantity: number) {
+  return (["google", "tripadvisor"] as const)
+    .map((platform, index) => {
+      const product = CATALOG_PRODUCTS.find(
+        (p) => p.id === platform + "-black-square",
+      )!;
+      const label = platform === "google" ? "Google" : "TripAdvisor";
+      return {
+        skuId: MIX_SKU + "-" + platform,
+        title: {
+          ru: "Микс-сет · " + label,
+          ro: "Set mixt · " + label,
+          en: "Mix set · " + label,
+        },
+        platform,
+        color: product.color,
+        shape: product.shape,
+        imageSrc: product.media.src,
+        quantity:
+          index === 0 ? Math.ceil(quantity / 2) : Math.floor(quantity / 2),
+      };
+    })
+    .filter((part) => part.quantity > 0);
+}

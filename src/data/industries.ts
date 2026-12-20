@@ -3,7 +3,6 @@ import { MEDIA, type MediaAsset } from "@/lib/media";
 export interface IndustryItem {
   id: string;
   media: MediaAsset;
-  recommendedQty: string;
   title: { ru: string; ro: string; en: string };
   tag: { ru: string; ro: string; en: string };
   placement: { ru: string; ro: string; en: string };
@@ -14,28 +13,30 @@ export const INDUSTRIES: IndustryItem[] = [
   {
     id: "restaurants",
     media: MEDIA.sceneRestaurantTap,
-    recommendedQty: "10–30 шт.",
     title: {
       ru: "Рестораны и бистро",
       ro: "Restaurante și bistrouri",
       en: "Restaurants & Bistros",
     },
-    tag: { ru: "GOOGLE + TRIPADVISOR", ro: "GOOGLE + TRIPADVISOR", en: "GOOGLE + TRIPADVISOR" },
+    tag: {
+      ru: "GOOGLE + TRIPADVISOR",
+      ro: "GOOGLE + TRIPADVISOR",
+      en: "GOOGLE + TRIPADVISOR",
+    },
     placement: {
       ru: "Угол стола, подставка под счёт, зона у входа",
       ro: "Colțul mesei, suport notă de plată, recepție",
       en: "Table corner, bill presenter, host stand",
     },
     description: {
-      ru: "Компактные 3D-стикеры 6×6 см идеально ложатся на деревянные и каменные столы, не боятся пролитого вина и моющих средств.",
-      ro: "Autocolantele 3D 6×6 cm se potrivesc perfect pe mese din lemn sau piatră, rezistând la lichide și dezinfectanți.",
-      en: "Compact 6×6 cm 3D stickers blend cleanly onto walnut and stone tables without crowding plates or glassware.",
+      ru: "Выберите место, к которому гость легко поднесёт телефон после расчёта.",
+      ro: "Alegeți un loc accesibil telefonului după achitare.",
+      en: "Choose a spot guests can reach with their phone after paying.",
     },
   },
   {
     id: "coffee",
     media: MEDIA.sceneCoffeeCounter,
-    recommendedQty: "5–15 шт.",
     title: {
       ru: "Кофейни и пекарни",
       ro: "Cafenele și brutării",
@@ -48,15 +49,14 @@ export const INDUSTRIES: IndustryItem[] = [
       en: "Beside espresso bar, pickup counter, window bar",
     },
     description: {
-      ru: "Гость ждёт свой флэт-уайт 2 минуты — этого достаточно, чтобы коснуться стикера 6×6 телефоном и поставить 5 звёзд.",
-      ro: "Oaspetele așteaptă cafeaua 2 minute — timp suficient pentru o atingere NFC și o recenzie de 5 stele.",
-      en: "Guests spend 2 minutes waiting by the bar — just enough to tap and post a 5-star Google review effortlessly.",
+      ru: "Проверьте, не закрывают ли стаканы QR в зоне выдачи.",
+      ro: "Verificați dacă paharele acoperă codul QR la ridicarea comenzii.",
+      en: "Keep cups clear of the QR code at pickup.",
     },
   },
   {
     id: "barbershops",
     media: MEDIA.sceneBarbershopMirror,
-    recommendedQty: "4–10 шт.",
     title: {
       ru: "Барбершопы",
       ro: "Frizerii & Barbershop",
@@ -69,36 +69,38 @@ export const INDUSTRIES: IndustryItem[] = [
       en: "Station ledge under mirror, checkout desk",
     },
     description: {
-      ru: "Клиент доволен свежей стрижкой и уже сидит перед зеркалом со смартфоном в руке — стикер на каменной полке собирает 4 из 5 оценок.",
-      ro: "Clientul admiră tunsoarea în oglindă cu telefonul în mână — autocolantul pe raft strânge recenzii pe loc.",
-      en: "Right after a fresh cut, clients already have their phone out — sleek black resin blends directly into stone stations.",
+      ru: "Разместите код рядом с зеркалом и проверьте, нет ли бликов от ламп.",
+      ro: "Puneți codul lângă oglindă și verificați reflexiile.",
+      en: "Place the code beside the mirror and check for glare.",
     },
   },
   {
     id: "hotels",
     media: MEDIA.sceneHotelReception,
-    recommendedQty: "10–50 шт.",
     title: {
       ru: "Отели и апартаменты",
       ro: "Hoteluri și apartamente",
       en: "Hotels & Hospitality",
     },
-    tag: { ru: "TRIPADVISOR + GOOGLE", ro: "TRIPADVISOR + GOOGLE", en: "TRIPADVISOR + GOOGLE" },
+    tag: {
+      ru: "TRIPADVISOR + GOOGLE",
+      ro: "TRIPADVISOR + GOOGLE",
+      en: "TRIPADVISOR + GOOGLE",
+    },
     placement: {
       ru: "Стойка ресепшена при check-out, ключи, прикроватный стол",
       ro: "Recepția la check-out, biroul din cameră",
       en: "Check-out reception counter, room welcome desk",
     },
     description: {
-      ru: "Идеальная пара квадратных стикеров Google + TripAdvisor прямо у лотка с ключами на ресепшене для туристов и деловых гостей.",
-      ro: "Perechea Google + TripAdvisor la recepție transformă fiecare check-out într-o recenzie internațională.",
-      en: "Paired Google + TripAdvisor plaques placed by the key tray capture both local and international traveler ratings.",
+      ru: "Разверните табличку к гостям у стойки выезда.",
+      ro: "Orientați plăcuța spre oaspeți la recepție.",
+      en: "Face the plaque toward guests at checkout.",
     },
   },
   {
     id: "beauty",
     media: MEDIA.sceneBeautySalon,
-    recommendedQty: "5–15 шт.",
     title: {
       ru: "Салоны красоты и SPA",
       ro: "Saloane de frumusețe & SPA",
@@ -111,15 +113,14 @@ export const INDUSTRIES: IndustryItem[] = [
       en: "Front desk, manicure bar, skincare display",
     },
     description: {
-      ru: "Белые круглые 3D-стикеры Ø6 см с объёмной смолой смотрятся как премиальный интерьерный элемент рядом с декором салона.",
-      ro: "Autocolantele rotunde albe Ø6 cm se integrează ca un accesoriu premium pe recepția salonului.",
-      en: "Minimal white circular Ø6 cm resin stickers complement high-end stone and brass salon interiors.",
+      ru: "Оставьте рядом с табличкой место для телефона гостя.",
+      ro: "Lăsați spațiu lângă plăcuță pentru telefon.",
+      en: "Leave space for a phone next to the plaque.",
     },
   },
   {
     id: "clinics",
     media: MEDIA.sceneDentalClinic,
-    recommendedQty: "3–10 шт.",
     title: {
       ru: "Стоматологии и медклиники",
       ro: "Clinici dentare și medicale",
@@ -132,36 +133,34 @@ export const INDUSTRIES: IndustryItem[] = [
       en: "Reception counter during check-out and re-booking",
     },
     description: {
-      ru: "В медицине доверие строится на свежих отзывах в Google. Гладкая 3D-смола легко обрабатывается медицинским антисептиком.",
-      ro: "În clinicile medicale, recenziile recente decid alegerea pacientului. Rășina se igienizează ușor cu dezinfectant.",
-      en: "Recent Google reviews build immediate patient trust. Sealed epoxy withstands daily hospital-grade surface wiping.",
+      ru: "Выберите доступное место у администратора, в стороне от документов пациентов.",
+      ro: "Alegeți un loc la recepție, separat de documentele pacienților.",
+      en: "Use a spot at reception away from patient documents.",
     },
   },
   {
     id: "detailing",
     media: MEDIA.sceneAutoDetailing,
-    recommendedQty: "3–10 шт.",
     title: {
       ru: "Автодетейлинг и автосервисы",
       ro: "Detailing auto și service",
       en: "Auto Detailing & Showrooms",
     },
-    tag: { ru: "ЧЁРНЫЙ КАРБОН", ro: "NEGRU LUCIOS", en: "BLACK GLOSS" },
+    tag: { ru: "ЧЁРНЫЙ ГЛЯНЕЦ", ro: "NEGRU LUCIOS", en: "BLACK GLOSS" },
     placement: {
       ru: "Зона выдачи ключей и ожидания клиента",
       ro: "Masa de predare a cheilor",
       en: "Key handover counter & client lounge",
     },
     description: {
-      ru: "Владелец забирает сияющий автомобиль после керамики и прямо у лотка с ключами в 1 касание оставляет восторженный отзыв с фото.",
-      ro: "Când clientul preia cheia mașinii proaspăt finisate, autocolantul de pe masă aduce recenzii cu fotografii.",
-      en: "Right when owners pick up their freshly detailed keys, one NFC tap captures enthusiastic photo reviews.",
+      ru: "Покажите табличку при выдаче ключей. Проверьте переход для этого филиала.",
+      ro: "Arătați plăcuța la predarea cheilor. Verificați linkul filialei.",
+      en: "Point out the plaque when handing back the keys. Check the branch link.",
     },
   },
   {
     id: "bars-retail",
     media: MEDIA.sceneBarCocktail,
-    recommendedQty: "8–25 шт.",
     title: {
       ru: "Коктейль-бары и шоурумы",
       ro: "Baruri de cocktailuri & Showroom-uri",
@@ -174,9 +173,9 @@ export const INDUSTRIES: IndustryItem[] = [
       en: "Bar counter, beside contactless POS terminal",
     },
     description: {
-      ru: "В полумраке бара камера телефона может дольше фокусироваться на QR, а NFC срабатывает за доли секунды на любой яркости.",
-      ro: "În lumina difuză de seară, NFC reacționează instant chiar și acolo unde camera focalizează greu.",
-      en: "When ambient bar lighting challenges cameras, NFC triggers instantaneously — and crisp white QR backs it up.",
+      ru: "При приглушённом свете проверьте сканирование с места гостя.",
+      ro: "Testați scanarea din locul clientului când lumina este slabă.",
+      en: "In dim lighting, test scanning from the guest’s position.",
     },
   },
 ];

@@ -24,6 +24,7 @@ export async function generateMetadata(props: {
   if (isAdminSecretPath(slug)) {
     return {
       title: "Studio",
+      referrer: "no-referrer",
       robots: { index: false, follow: false },
     };
   }

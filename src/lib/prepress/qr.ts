@@ -90,7 +90,7 @@ export function buildStandaloneQrSvg(
   url: string,
   colorHex = "#000000",
   sizeMm = 50,
-  quietZoneModules = 2
+  quietZoneModules = 4
 ): string {
   const qr = createVectorQr(url);
   const totalModules = qr.moduleCount + quietZoneModules * 2;
@@ -114,7 +114,7 @@ export async function buildStandaloneQrPngDataUrl(
 ): Promise<string> {
   return QRCode.toDataURL(url || "https://scantap.review", {
     width: widthPx,
-    margin: 2,
+    margin: 4,
     errorCorrectionLevel: "M",
     color: {
       dark: darkHex,

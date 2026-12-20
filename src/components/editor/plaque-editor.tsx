@@ -68,6 +68,8 @@ export interface EditorPlaqueItem {
 }
 
 interface PlaqueEditorProps {
+  batch?: { id: string; templateId: string; batchDate: string };
+  excluded?: string[];
   venueId?: string;
   venueName?: string;
   venueSlug?: string;
@@ -113,9 +115,12 @@ function triggerDownload(blob: Blob, filename: string) {
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    a.click();
+  } finally {
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 function ColorInputField({
@@ -128,7 +133,7 @@ function ColorInputField({
   onChange: (hex: string) => void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 border border-dashed border-graphite bg-void px-3 py-2">
+    <label className="flex items-center justify-between gap-3 border border-graphite bg-void px-3 py-2">
       <span className="text-[12px] text-ash">{label}</span>
       <span className="flex items-center gap-2">
         <input
@@ -142,7 +147,7 @@ function ColorInputField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           maxLength={7}
-          className="w-[74px] bg-carbon border border-graphite px-2 py-1 font-mono text-[11px] text-paper uppercase outline-none focus:border-paper"
+          className="w-[74px] bg-carbon border border-graphite px-2 py-1 font-mono text-[12px] text-paper uppercase outline-none focus:border-paper"
         />
       </span>
     </label>
@@ -164,11 +169,11 @@ function ToggleRow({
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className="w-full flex items-center justify-between gap-3 border border-dashed border-graphite bg-void px-3 py-2.5 text-left hover:border-steel transition-colors cursor-pointer"
+      className="w-full flex items-center justify-between gap-3 border border-graphite bg-void px-3 py-2.5 text-left hover:border-steel transition-colors cursor-pointer"
     >
       <div>
         <div className="text-[13px] text-paper">{label}</div>
-        {hint ? <div className="text-[11px] text-steel">{hint}</div> : null}
+        {hint ? <div className="text-[12px] text-steel">{hint}</div> : null}
       </div>
       <span
         className={`w-9 h-5 rounded-full border flex items-center px-0.5 shrink-0 transition-colors ${
@@ -206,7 +211,7 @@ function AlignmentPicker({
           key={opt.id}
           type="button"
           onClick={() => onChange(opt.id)}
-          className={`flex items-center justify-center gap-1 py-1.5 border border-dashed text-[11px] cursor-pointer ${
+          className={`flex items-center justify-center gap-1 py-1.5 border text-[12px] cursor-pointer ${
             value === opt.id
               ? "border-paper bg-carbon text-paper"
               : "border-graphite bg-void text-ash hover:border-steel"
@@ -239,7 +244,7 @@ function RangeSliderRow({
 }) {
   return (
     <div>
-      <label className="flex justify-between font-mono text-[10px] uppercase text-steel mb-1">
+      <label className="flex justify-between font-mono text-[12px] uppercase text-steel mb-1">
         <span>{label}</span>
         <span className="text-ash">{displayValue}</span>
       </label>
@@ -269,6 +274,8 @@ function ElementLayoutCard({
   sizeMax,
   sizeStep,
   onSizeChange,
+  offsetX,
+  onMoveX,
   offsetY,
   onOffsetChange,
   extra,
@@ -285,21 +292,23 @@ function ElementLayoutCard({
   sizeMax: number;
   sizeStep: number;
   onSizeChange: (next: number) => void;
+  offsetX?: number;
+  onMoveX?: (next: number) => void;
   offsetY: number;
   onOffsetChange: (next: number) => void;
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="border border-dashed border-graphite bg-void p-3 space-y-2.5">
+    <div className="border border-graphite bg-void p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-paper">
+        <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-paper">
           {title}
         </span>
         {typeof enabled === "boolean" && onToggle ? (
           <button
             type="button"
             onClick={() => onToggle(!enabled)}
-            className={`px-2 py-0.5 font-mono text-[10px] uppercase border border-dashed cursor-pointer ${
+            className={`px-2 py-0.5 font-mono text-[12px] uppercase border cursor-pointer ${
               enabled
                 ? "border-periwinkle text-periwinkle"
                 : "border-graphite text-steel"
@@ -326,6 +335,17 @@ function ElementLayoutCard({
         onChange={onSizeChange}
       />
 
+      {onMoveX && (
+        <RangeSliderRow
+          label="Сдвиг по X (мм)"
+          displayValue={`${(offsetX ?? 0).toFixed(1)} мм`}
+          min={-20}
+          max={20}
+          step={0.5}
+          value={offsetX ?? 0}
+          onChange={onMoveX}
+        />
+      )}
       <RangeSliderRow
         label="Сдвиг по Y (мм)"
         displayValue={`${offsetY > 0 ? "+" : ""}${offsetY.toFixed(1)} мм`}
@@ -340,6 +360,8 @@ function ElementLayoutCard({
 }
 
 export function PlaqueEditor({
+  batch,
+  excluded,
   venueId,
   venueName,
   venueSlug,
@@ -357,12 +379,13 @@ export function PlaqueEditor({
     JSON.stringify(mergePlaqueDesign(initialDesign))
   );
   const [fonts, setFonts] = useState<PrepressFontSet | null>(null);
-  const [activeTab, setActiveTab] = useState<EditorTab>("templates");
-  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const advanced = React.useRef<HTMLDetailsElement>(null);
+  const [activeTab, setActiveTab] = useState<EditorTab>(batch ? "export" : "templates");
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(batch?.templateId ?? null);
 
-  const [showCenterGrid, setShowCenterGrid] = useState(true);
+  const [showCenterGrid, setShowCenterGrid] = useState(!batch);
   const [showPrintOverlay, setShowPrintOverlay] = useState(false);
-  const [showRuler, setShowRuler] = useState(true);
+  const [showRuler, setShowRuler] = useState(!batch);
   const [isFullscreenPreview, setIsFullscreenPreview] = useState(false);
   const [zoom, setZoom] = useState(1);
 
@@ -375,8 +398,10 @@ export function PlaqueEditor({
   const [sheetPreset, setSheetPreset] = useState<SheetPreset>("SRA3");
   const [cellGapMm, setCellGapMm] = useState(2);
 
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
 
@@ -395,10 +420,10 @@ export function PlaqueEditor({
   }, []);
 
   const currentSnapshot = useMemo(() => JSON.stringify(design), [design]);
-  const hasUnsavedChanges = Boolean(venueId) && currentSnapshot !== savedSnapshot;
+  const hasUnsavedChanges = Boolean(venueId || batch) && currentSnapshot !== savedSnapshot;
 
   const effectiveItems: EditorPlaqueItem[] = useMemo(() => {
-    if (venueId && plaques.length > 0) {
+    if (batch || (venueId && plaques.length > 0)) {
       return plaques;
     }
     if (venueId && plaqueMode === "shared") {
@@ -416,6 +441,7 @@ export function PlaqueEditor({
       url: standaloneUrl || "https://scantap.review",
     }));
   }, [
+    batch,
     venueId,
     plaques,
     plaqueMode,
@@ -432,11 +458,12 @@ export function PlaqueEditor({
     );
   }, [effectiveItems, selectedCode, defaultUrl]);
 
+  const printItems = excluded ? effectiveItems.filter(it => !excluded.includes(it.code)) : effectiveItems;
   const impositionInfo = useMemo(() => {
     const pageW = design.widthMm + design.bleedMm * 2;
     const pageH = design.heightMm + design.bleedMm * 2;
     const grid = computeImpositionGrid(pageW, pageH, sheetPreset, 5, cellGapMm);
-    const totalSheets = Math.ceil(effectiveItems.length / grid.perSheet);
+    const totalSheets = grid.perSheet ? Math.ceil(printItems.length / grid.perSheet) : 0;
     return { ...grid, totalSheets };
   }, [
     design.widthMm,
@@ -444,7 +471,7 @@ export function PlaqueEditor({
     design.bleedMm,
     sheetPreset,
     cellGapMm,
-    effectiveItems.length,
+    printItems.length,
   ]);
 
   function updateDesign<K extends keyof PlaqueDesignConfig>(
@@ -474,6 +501,14 @@ export function PlaqueEditor({
     }));
   }
 
+  function moveElement(key: keyof PlaqueElementOffsetsY, x: number, y: number) {
+    setDesign(prev => ({
+      ...prev,
+      elementOffsetsX: { ...prev.elementOffsetsX, [key]: x },
+      elementOffsetsY: { ...prev.elementOffsetsY, [key]: y },
+    }));
+  }
+
   function toggleQuietZoneBg(enabled: boolean) {
     setDesign((prev) => {
       let nextQrColor = prev.qrColor;
@@ -495,7 +530,7 @@ export function PlaqueEditor({
   }
 
   function applyThemePreset(preset: PlaqueThemePreset) {
-    setActiveTemplateId(null);
+    if (!batch) setActiveTemplateId(null);
     setDesign((prev) => ({
       ...prev,
       themePreset: preset,
@@ -510,6 +545,7 @@ export function PlaqueEditor({
       ...template.patch,
       elementAlignments: {},
       elementOffsetsY: { ...DEFAULT_ELEMENT_OFFSETS_Y },
+      elementOffsetsX: {},
       badgeScale: 1,
       headlineScale: 1,
       subtitleScale: 1,
@@ -523,6 +559,7 @@ export function PlaqueEditor({
       alignment: "center",
       elementAlignments: {},
       elementOffsetsY: { ...DEFAULT_ELEMENT_OFFSETS_Y },
+      elementOffsetsX: {},
       badgeScale: 1,
       headlineScale: 1,
       subtitleScale: 1,
@@ -603,25 +640,27 @@ export function PlaqueEditor({
     }
   }
 
-  async function handleSaveToVenue() {
-    if (!venueId) return;
+  async function handleSaveDesign() {
+    if (!venueId && !batch) return;
     setSaving(true);
+    setSaveFailed(false);
     setSaveMessage(null);
     try {
-      const res = await fetch(`/api/admin/venues/${venueId}`, {
+      const res = await fetch(batch ? "/api/admin/batches" : `/api/admin/venues/${venueId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ designConfig: design }),
+        body: JSON.stringify(batch ? { designConfig: design, id: batch.id, templateId: activeTemplateId } : { designConfig: design }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(err.error || "Не удалось сохранить макет.");
       }
       setSavedSnapshot(currentSnapshot);
-      setSaveMessage("Макет сохранён в карточке заведения");
+      setSaveMessage(batch ? "Макет партии сохранён" : "Макет сохранён в карточке заведения");
       onSaved?.(design);
       setTimeout(() => setSaveMessage(null), 3500);
     } catch (err) {
+      setSaveFailed(true);
       setSaveMessage(
         err instanceof Error ? err.message : "Ошибка сохранения макета."
       );
@@ -637,7 +676,7 @@ export function PlaqueEditor({
     return loaded;
   }
 
-  const filePrefix = venueSlug || "scantap-plaque";
+  const filePrefix = batch ? `scantap-${batch.id.slice(0,8)}` : venueSlug || "scantap-plaque";
 
   async function handleDownloadSinglePdf() {
     setExportStatus("Генерация PDF 1.4 в кривых...");
@@ -651,7 +690,7 @@ export function PlaqueEditor({
         new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
         `${filePrefix}-${activePreviewItem.code}.pdf`
       );
-      setExportStatus("PDF 1.4 (CorelDRAW Safe) скачан.");
+      setExportStatus("PDF 1.4 скачан.");
     } catch (err) {
       setExportStatus(
         err instanceof Error ? err.message : "Ошибка генерации PDF."
@@ -705,7 +744,7 @@ export function PlaqueEditor({
       activePreviewItem.url,
       design.qrColor,
       50,
-      2
+      4
     );
     triggerDownload(
       new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
@@ -729,14 +768,14 @@ export function PlaqueEditor({
 
   async function handleDownloadBatchZip(format: "pdf" | "svg") {
     setExportStatus(
-      `Сборка ZIP (${effectiveItems.length} файлов ${format.toUpperCase()})...`
+      `Сборка ZIP (${printItems.length} файлов ${format.toUpperCase()})...`
     );
     try {
       const loaded = await ensureFonts();
       const blob = await buildBatchZipBlob(
         design,
         loaded,
-        effectiveItems.map((it) => ({
+        printItems.map((it) => ({
           url: it.url,
           plaqueNumber: it.code,
         })),
@@ -750,10 +789,10 @@ export function PlaqueEditor({
       );
       triggerDownload(
         blob,
-        `${filePrefix}-batch-${effectiveItems.length}-${format}.zip`
+        `${filePrefix}-batch-${printItems.length}-${format}.zip`
       );
       setExportStatus(
-        `ZIP-архив (${effectiveItems.length} ${format.toUpperCase()}) скачан.`
+        `ZIP-архив (${printItems.length} ${format.toUpperCase()}) скачан.`
       );
     } catch (err) {
       setExportStatus(
@@ -763,15 +802,16 @@ export function PlaqueEditor({
   }
 
   async function handleDownloadImpositionPdf() {
+    setExporting(true);
     setExportStatus(
-      `Раскладка ${effectiveItems.length} табличек на лист ${sheetPreset}...`
+      `Раскладка ${printItems.length} табличек на лист ${sheetPreset}...`
     );
     try {
       const loaded = await ensureFonts();
       const bytes = await buildImpositionPdfBytes(
         design,
         loaded,
-        effectiveItems.map((it) => ({
+        printItems.map((it) => ({
           url: it.url,
           plaqueNumber: it.code,
         })),
@@ -780,35 +820,55 @@ export function PlaqueEditor({
       );
       triggerDownload(
         new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
-        `${filePrefix}-sheet-${sheetPreset}-${effectiveItems.length}pcs.pdf`
+        `${filePrefix}-sheet-${sheetPreset}-${printItems.length}pcs.pdf`
       );
       setExportStatus(
         `Печатный лист ${sheetPreset} (${impositionInfo.totalSheets} стр.) скачан.`
       );
     } catch (err) {
       setExportStatus(
-        err instanceof Error ? err.message : "Ошибка создания раскладки."
+        `Ошибка PDF. ${err instanceof Error ? err.message : ""} Повторите скачивание, QR сохранены.`
       );
+    } finally {
+      setExporting(false);
     }
   }
 
   return (
-    <div className="border border-dashed border-graphite bg-carbon">
+    <div className="dt-card overflow-clip">
+      {batch && (
+        <div className="p-4 space-y-3">
+          <div className="flex flex-wrap gap-4 items-center">
+            <button className="dt-btn-primary disabled:opacity-50" onClick={handleDownloadImpositionPdf}
+              disabled={exporting || !impositionInfo.totalSheets}>
+              <Download size={16}/> {exporting ? "Подготовка…" : "Скачать PDF партии"}
+            </button>
+            <a href="#assignments" className="text-periwinkle text-sm">Назначить ссылку ↓</a>
+            <span className="text-sm">
+              {SHEET_DIMENSIONS_MM[sheetPreset].label} · {printItems.length} шт. · {impositionInfo.totalSheets} стр.
+            </span>
+          </div>
+          <p className="text-sm text-ash">PDF 1.4 · Текст и QR в векторе. Логотип PNG останется растровым.</p>
+          {!impositionInfo.perSheet && <p role="alert">Макет с вылетами не помещается. Увеличьте лист в дополнительных настройках.</p>}
+          {!printItems.length && <p role="alert">Выберите таблички в списке ниже.</p>}
+          {exportStatus && <p role={exportStatus.startsWith("Ошибка")?"alert":"status"} className="text-sm">{exportStatus}</p>}
+        </div>
+      )}
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-dashed border-void bg-void/60">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-void bg-void/60">
         <div className="flex flex-wrap items-center gap-3">
           <span className="index-eyebrow">
             <span className="w-1.5 h-1.5 rounded-full bg-periwinkle inline-block" />
-            PREPRESS STUDIO · CORELDRAW X4/X5 SAFE
+            {batch ? `Партия ${batch.batchDate} · ${batch.id.slice(0, 8)}` : "PDF 1.4 · ТЕКСТ И QR В ВЕКТОРЕ"}
           </span>
           {venueName ? (
             <span className="text-[13px] font-medium text-paper">
               {venueName}
             </span>
           ) : null}
-          {venueId ? (
+          {venueId || batch ? (
             <span
-              className={`border border-dashed px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${
+              className={`border px-2 py-0.5 font-mono text-[12px] uppercase tracking-[0.04em] ${
                 hasUnsavedChanges
                   ? "border-periwinkle text-periwinkle"
                   : "border-graphite text-ash"
@@ -825,7 +885,7 @@ export function PlaqueEditor({
               value={activePreviewItem.code}
               onChange={(e) => setSelectedCode(e.target.value)}
               aria-label="Выбор номера таблички для превью"
-              className="bg-void border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[11px] text-paper outline-none focus:border-paper"
+              className="bg-void border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none focus:border-paper"
             >
               {effectiveItems.map((item) => (
                 <option key={item.code} value={item.code}>
@@ -835,10 +895,10 @@ export function PlaqueEditor({
             </select>
           ) : null}
 
-          {venueId ? (
+          {venueId || batch ? (
             <button
               type="button"
-              onClick={handleSaveToVenue}
+              onClick={handleSaveDesign}
               disabled={saving}
               className={`index-pill-btn text-[12px] py-1.5 px-4 ${
                 hasUnsavedChanges ? "border-paper" : "opacity-90"
@@ -852,23 +912,23 @@ export function PlaqueEditor({
       </div>
 
       {saveMessage ? (
-        <div className="px-4 py-2 border-b border-dashed border-void bg-void font-mono text-[11px] text-periwinkle flex items-center gap-2">
-          <Check size={13} />
+        <div role={saveFailed?"alert":"status"} className="px-4 py-2 border-b border-void bg-void text-sm text-periwinkle flex items-center gap-2">
+          {!saveFailed && <Check size={13} />}
           <span>{saveMessage}</span>
         </div>
       ) : null}
 
       {/* Mobile Sticky Compact Preview */}
-      <div className="lg:hidden sticky top-0 z-20 bg-void/95 border-b border-dashed border-graphite p-3">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
-            LIVE · {design.widthMm}×{design.heightMm} MM
+      <div className="lg:hidden sticky top-28 lg:top-16 z-20 bg-void/95 border-b border-graphite p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
+            Макет · {design.widthMm}×{design.heightMm} MM
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowCenterGrid((v) => !v)}
-              className={`px-2 py-0.5 font-mono text-[10px] border border-dashed cursor-pointer ${
+              className={`px-2 py-0.5 font-mono text-[12px] border cursor-pointer ${
                 showCenterGrid
                   ? "border-periwinkle text-paper"
                   : "border-graphite text-steel"
@@ -879,7 +939,7 @@ export function PlaqueEditor({
             <button
               type="button"
               onClick={() => setShowPrintOverlay((v) => !v)}
-              className={`px-2 py-0.5 font-mono text-[10px] border border-dashed cursor-pointer ${
+              className={`px-2 py-0.5 font-mono text-[12px] border cursor-pointer ${
                 showPrintOverlay
                   ? "border-periwinkle text-paper"
                   : "border-graphite text-steel"
@@ -890,7 +950,7 @@ export function PlaqueEditor({
             <button
               type="button"
               onClick={() => setIsFullscreenPreview(true)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] border border-dashed border-paper text-paper cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[12px] border border-paper text-paper cursor-pointer"
               title="Развернуть для теста сканирования"
             >
               <Maximize2 size={11} />
@@ -904,6 +964,7 @@ export function PlaqueEditor({
             fonts={fonts}
             url={activePreviewItem.url}
             plaqueNumber={activePreviewItem.code}
+            onMove={moveElement}
             showGuides={showCenterGrid}
             showGrid={false}
             showPrintOverlay={showPrintOverlay}
@@ -915,17 +976,43 @@ export function PlaqueEditor({
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Left Control Column */}
-        <div className="lg:col-span-5 xl:col-span-5 border-b lg:border-b-0 lg:border-r border-dashed border-void bg-carbon flex flex-col">
-          {/* Horizontal Scrollable 7 Tabs */}
-          <div className="flex overflow-x-auto border-b border-dashed border-void bg-void/50">
-            {TABS.map((tab) => {
+        <div className="lg:col-span-5 xl:col-span-5 border-b lg:border-b-0 lg:border-r border-void bg-carbon flex flex-col">
+          {batch && <div className="p-5 space-y-4 text-sm">
+            <label>Шаблон
+              <select className="w-full bg-void border border-graphite p-2 mt-2" value={activeTemplateId ?? ""}
+                onChange={e => applyTemplatePreset(PLAQUE_TEMPLATES[e.target.selectedIndex])}>
+                {PLAQUE_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-2 mt-4">
+              {([["text","Текст"],["logo","Логотип"],["layout","QR"]] as const).map(([tab,label])=>
+                <button key={tab} type="button" className="dt-btn-secondary" onClick={()=>{
+                  setActiveTab(tab);
+                  if(advanced.current) advanced.current.open=true;
+                  requestAnimationFrame(()=>{
+                    const section=advanced.current;
+                    const anchor=tab==="layout"?section?.querySelector("#qr-settings"):section;
+                    anchor?.scrollIntoView({block:"nearest"});
+                  });
+                }}>{label}</button>)}
+            </div>
+            <p className="text-steel mt-4">Перетащите логотип, текст или QR прямо на макете.</p>
+            <button className="text-periwinkle cursor-pointer" onClick={() => setDesign(prev => ({
+              ...prev, elementOffsetsX: {}, elementOffsetsY: { ...DEFAULT_ELEMENT_OFFSETS_Y }
+            }))}>Сбросить положение</button>
+          </div>}
+          <details ref={advanced} className="scroll-mt-32" open={batch ? undefined : true}>
+          <summary className={batch ? "cursor-pointer p-4 border-t border-graphite text-sm" : "hidden"}>Дополнительные настройки</summary>
+          {/* Secondary controls */}
+          <div className="flex flex-wrap border-b border-void bg-void/50">
+            {TABS.filter(tab => !batch || tab.id !== "templates").map((tab) => {
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 shrink-0 whitespace-nowrap text-[11px] font-medium transition-colors cursor-pointer border-b-2 ${
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 shrink-0 whitespace-nowrap text-[12px] font-medium transition-colors cursor-pointer border-b-2 ${
                     active
                       ? "border-periwinkle text-paper bg-carbon"
                       : "border-transparent text-steel hover:text-paper"
@@ -944,7 +1031,7 @@ export function PlaqueEditor({
           <div className="p-4 sm:p-5 space-y-5 overflow-y-auto lg:max-h-[700px]">
             {activeTab === "templates" ? (
               <div className="space-y-3">
-                <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
                   СТАРТОВЫЕ ШАБЛОНЫ ДИЗАЙНА
                 </div>
                 <div className="space-y-2.5">
@@ -959,7 +1046,7 @@ export function PlaqueEditor({
                         key={tpl.id}
                         type="button"
                         onClick={() => applyTemplatePreset(tpl)}
-                        className={`w-full text-left border border-dashed p-3 transition-colors cursor-pointer ${
+                        className={`w-full text-left border p-3 transition-colors cursor-pointer ${
                           isSelected
                             ? "border-paper bg-void"
                             : "border-graphite bg-void/60 hover:border-steel"
@@ -970,7 +1057,7 @@ export function PlaqueEditor({
                             <div className="text-[13px] font-medium text-paper">
                               {tpl.name}
                             </div>
-                            <div className="text-[11px] text-steel mt-0.5 leading-[1.4]">
+                            <div className="text-[12px] text-steel mt-0.5 leading-[1.4]">
                               {tpl.subtitle}
                             </div>
                           </div>
@@ -1002,7 +1089,7 @@ export function PlaqueEditor({
             {activeTab === "format" ? (
               <div className="space-y-4">
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel mb-2">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel mb-2">
                     Пресеты размера (мм)
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -1029,7 +1116,7 @@ export function PlaqueEditor({
                               ),
                             }))
                           }
-                          className={`px-3 py-2 text-left border border-dashed text-[12px] transition-colors cursor-pointer ${
+                          className={`px-3 py-2 text-left border text-[12px] transition-colors cursor-pointer ${
                             active
                               ? "border-paper bg-void text-paper"
                               : "border-graphite bg-void/40 text-ash hover:border-steel"
@@ -1044,7 +1131,7 @@ export function PlaqueEditor({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                    <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                       Ширина (мм)
                     </label>
                     <input
@@ -1058,11 +1145,11 @@ export function PlaqueEditor({
                           Math.max(40, Math.min(400, Number(e.target.value) || 40))
                         )
                       }
-                      className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
+                      className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
                     />
                   </div>
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                    <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                       Высота (мм)
                     </label>
                     <input
@@ -1076,7 +1163,7 @@ export function PlaqueEditor({
                           Math.max(40, Math.min(400, Number(e.target.value) || 40))
                         )
                       }
-                      className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
+                      className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
                     />
                   </div>
                 </div>
@@ -1118,7 +1205,7 @@ export function PlaqueEditor({
                 </div>
 
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel mb-2">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel mb-2">
                     Общая компоновка и выравнивание
                   </div>
                   <div className="grid grid-cols-3 gap-2 mb-2">
@@ -1133,7 +1220,7 @@ export function PlaqueEditor({
                         key={preset.id}
                         type="button"
                         onClick={() => updateDesign("layoutPreset", preset.id)}
-                        className={`px-2 py-2 border border-dashed text-[12px] cursor-pointer ${
+                        className={`px-2 py-2 border text-[12px] cursor-pointer ${
                           design.layoutPreset === preset.id
                             ? "border-paper bg-void text-paper"
                             : "border-graphite bg-void/40 text-ash"
@@ -1161,7 +1248,7 @@ export function PlaqueEditor({
                   />
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                      <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                         Отступ верх
                       </label>
                       <input
@@ -1175,11 +1262,11 @@ export function PlaqueEditor({
                             Math.max(4, Math.min(40, Number(e.target.value) || 4))
                           )
                         }
-                        className="w-full bg-void border border-dashed border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
+                        className="w-full bg-void border border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                      <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                         Отступ низ
                       </label>
                       <input
@@ -1193,11 +1280,11 @@ export function PlaqueEditor({
                             Math.max(4, Math.min(40, Number(e.target.value) || 4))
                           )
                         }
-                        className="w-full bg-void border border-dashed border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
+                        className="w-full bg-void border border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                      <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                         Интервал
                       </label>
                       <input
@@ -1211,7 +1298,7 @@ export function PlaqueEditor({
                             Math.max(2, Math.min(16, Number(e.target.value) || 2))
                           )
                         }
-                        className="w-full bg-void border border-dashed border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
+                        className="w-full bg-void border border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
                       />
                     </div>
                   </div>
@@ -1222,7 +1309,7 @@ export function PlaqueEditor({
             {activeTab === "colors" ? (
               <div className="space-y-4">
                 <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel mb-2">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel mb-2">
                     Быстрые темы
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -1237,7 +1324,7 @@ export function PlaqueEditor({
                         key={theme.id}
                         type="button"
                         onClick={() => applyThemePreset(theme.id)}
-                        className={`flex items-center gap-2 px-3 py-2 border border-dashed text-[12px] cursor-pointer ${
+                        className={`flex items-center gap-2 px-3 py-2 border text-[12px] cursor-pointer ${
                           design.themePreset === theme.id
                             ? "border-paper bg-void text-paper"
                             : "border-graphite bg-void/40 text-ash"
@@ -1276,7 +1363,7 @@ export function PlaqueEditor({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
                     Точная настройка HEX
                   </div>
                   <ColorInputField
@@ -1316,7 +1403,7 @@ export function PlaqueEditor({
             {activeTab === "text" ? (
               <div className="space-y-4">
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                  <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                     Заголовок (поддерживает RU / EN)
                   </label>
                   <textarea
@@ -1324,12 +1411,12 @@ export function PlaqueEditor({
                     value={design.headline}
                     onChange={(e) => updateDesign("headline", e.target.value)}
                     placeholder="Review us on Google / Оцените нас в Google"
-                    className="w-full bg-void border border-dashed border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
+                    className="w-full bg-void border border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-steel mb-1">
+                  <label className="block font-mono text-[12px] uppercase text-steel mb-1">
                     Подзаголовок / Инструкция
                   </label>
                   <textarea
@@ -1337,7 +1424,7 @@ export function PlaqueEditor({
                     value={design.subtitle}
                     onChange={(e) => updateDesign("subtitle", e.target.value)}
                     placeholder="Tap your phone or scan QR code"
-                    className="w-full bg-void border border-dashed border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
+                    className="w-full bg-void border border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
                   />
                 </div>
 
@@ -1352,7 +1439,7 @@ export function PlaqueEditor({
                 />
 
                 <div className="space-y-2">
-                  <div className="font-mono text-[10px] uppercase text-steel">
+                  <div className="font-mono text-[12px] uppercase text-steel">
                     Элементы таблички
                   </div>
                   <ToggleRow
@@ -1399,15 +1486,15 @@ export function PlaqueEditor({
                   />
                 </div>
 
-                <div className="border-t border-dashed border-void pt-4 space-y-2">
-                  <label className="block font-mono text-[10px] uppercase text-steel">
+                <div className="border-t border-void pt-4 space-y-2">
+                  <label className="block font-mono text-[12px] uppercase text-steel">
                     Брендинг в углу
                   </label>
                   <input
                     type="text"
                     value={design.brandText}
                     onChange={(e) => updateDesign("brandText", e.target.value)}
-                    className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[12px] text-paper outline-none focus:border-paper"
+                    className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[12px] text-paper outline-none focus:border-paper"
                   />
                   <div className="grid grid-cols-3 gap-2">
                     {(
@@ -1421,7 +1508,7 @@ export function PlaqueEditor({
                         key={pos.id}
                         type="button"
                         onClick={() => updateDesign("brandPosition", pos.id)}
-                        className={`py-1.5 border border-dashed text-[11px] cursor-pointer ${
+                        className={`py-1.5 border text-[12px] cursor-pointer ${
                           design.brandPosition === pos.id
                             ? "border-paper bg-void text-paper"
                             : "border-graphite bg-void/40 text-ash"
@@ -1437,9 +1524,9 @@ export function PlaqueEditor({
 
             {activeTab === "logo" ? (
               <div className="space-y-4">
-                <div className="border border-dashed border-graphite bg-void p-4">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-periwinkle mb-1">
-                    SMART REFLOW
+                <div className="border border-graphite bg-void p-4">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle mb-1">
+                    Автокомпоновка
                   </div>
                   <p className="text-[12px] leading-[1.5] text-ash mb-4">
                     Загрузите логотип заведения (векторный SVG или прозрачный
@@ -1461,18 +1548,18 @@ export function PlaqueEditor({
                   </label>
 
                   {logoError ? (
-                    <div className="mt-3 font-mono text-[11px] text-paper border border-dashed border-paper/50 p-2">
+                    <div className="mt-3 font-mono text-[12px] text-paper border border-paper/50 p-2">
                       {logoError}
                     </div>
                   ) : null}
 
                   {design.logo ? (
-                    <div className="mt-4 flex items-center justify-between border-t border-dashed border-graphite pt-3">
+                    <div className="mt-4 flex items-center justify-between border-t border-graphite pt-3">
                       <div>
-                        <div className="font-mono text-[11px] text-paper truncate max-w-[200px]">
+                        <div className="font-mono text-[12px] text-paper truncate max-w-[200px]">
                           {design.logo.fileName || "logo-asset"}
                         </div>
-                        <div className="font-mono text-[10px] text-steel uppercase">
+                        <div className="font-mono text-[12px] text-steel uppercase">
                           {design.logo.format.toUpperCase()} · RATIO{" "}
                           {design.logo.aspectRatio.toFixed(2)}
                         </div>
@@ -1480,7 +1567,7 @@ export function PlaqueEditor({
                       <button
                         type="button"
                         onClick={() => updateDesign("logo", null)}
-                        className="p-2 border border-dashed border-graphite text-ash hover:text-paper hover:border-paper cursor-pointer"
+                        className="p-2 border border-graphite text-ash hover:text-paper hover:border-paper cursor-pointer"
                         title="Удалить логотип"
                       >
                         <Trash2 size={14} />
@@ -1504,13 +1591,13 @@ export function PlaqueEditor({
             {activeTab === "layout" ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                  <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
                     ТОНКАЯ НАСТРОЙКА ЭЛЕМЕНТОВ
                   </span>
                   <button
                     type="button"
                     onClick={resetLayoutReflow}
-                    className="inline-flex items-center gap-1.5 border border-dashed border-periwinkle px-2.5 py-1 font-mono text-[10px] uppercase text-periwinkle hover:text-paper cursor-pointer"
+                    className="inline-flex items-center gap-1.5 border border-periwinkle px-2.5 py-1 font-mono text-[12px] uppercase text-periwinkle hover:text-paper cursor-pointer"
                   >
                     <RotateCcw size={11} />
                     <span>Автоцентровка</span>
@@ -1528,11 +1615,13 @@ export function PlaqueEditor({
                   sizeMax={40}
                   sizeStep={1}
                   onSizeChange={(v) => updateDesign("logoSizeMm", v)}
+                  offsetX={design.elementOffsetsX?.logoMm}
+                  onMoveX={(x) => moveElement("logoMm", x, design.elementOffsetsY.logoMm)}
                   offsetY={design.elementOffsetsY.logoMm}
                   onOffsetChange={(v) => updateElementOffset("logoMm", v)}
                   extra={
                     !design.logo ? (
-                      <div className="font-mono text-[10px] text-steel">
+                      <div className="font-mono text-[12px] text-steel">
                         Логотип не загружен — перейдите во вкладку «Лого».
                       </div>
                     ) : null
@@ -1577,7 +1666,7 @@ export function PlaqueEditor({
                               : prev.showTripAdvisorIcon,
                           }))
                         }
-                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                        className={`py-1 border font-mono text-[12px] cursor-pointer ${
                           design.showGoogleIcon
                             ? "border-paper text-paper"
                             : "border-graphite text-steel"
@@ -1596,7 +1685,7 @@ export function PlaqueEditor({
                               : prev.showGoogleIcon,
                           }))
                         }
-                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                        className={`py-1 border font-mono text-[12px] cursor-pointer ${
                           design.showTripAdvisorIcon
                             ? "border-paper text-paper"
                             : "border-graphite text-steel"
@@ -1609,7 +1698,7 @@ export function PlaqueEditor({
                         onClick={() =>
                           updateDesign("showStars", !design.showStars)
                         }
-                        className={`py-1 border border-dashed font-mono text-[10px] cursor-pointer ${
+                        className={`py-1 border font-mono text-[12px] cursor-pointer ${
                           design.showStars
                             ? "border-paper text-paper"
                             : "border-graphite text-steel"
@@ -1633,12 +1722,15 @@ export function PlaqueEditor({
                   sizeMax={1.5}
                   sizeStep={0.05}
                   onSizeChange={(v) => updateDesign("headlineScale", v)}
+                  offsetX={design.elementOffsetsX?.headlineMm}
+                  onMoveX={(x) => moveElement("headlineMm", x, design.elementOffsetsY.headlineMm)}
                   offsetY={design.elementOffsetsY.headlineMm}
                   onOffsetChange={(v) => updateElementOffset("headlineMm", v)}
                 />
 
+                <div id="qr-settings" className="scroll-mt-80"/>
                 <ElementLayoutCard
-                  title="Блок QR + NFC"
+                  title="QR и значок NFC"
                   enabled={design.showNfcIcon}
                   onToggle={(next) => updateDesign("showNfcIcon", next)}
                   alignment={design.elementAlignments.qr ?? design.alignment}
@@ -1650,6 +1742,8 @@ export function PlaqueEditor({
                   sizeMax={85}
                   sizeStep={1}
                   onSizeChange={(v) => updateDesign("qrSizeMm", v)}
+                  offsetX={design.elementOffsetsX?.qrMm}
+                  onMoveX={(x) => moveElement("qrMm", x, design.elementOffsetsY.qrMm)}
                   offsetY={design.elementOffsetsY.qrMm}
                   onOffsetChange={(v) => updateElementOffset("qrMm", v)}
                 />
@@ -1665,6 +1759,8 @@ export function PlaqueEditor({
                   sizeMax={1.5}
                   sizeStep={0.05}
                   onSizeChange={(v) => updateDesign("subtitleScale", v)}
+                  offsetX={design.elementOffsetsX?.subtitleMm}
+                  onMoveX={(x) => moveElement("subtitleMm", x, design.elementOffsetsY.subtitleMm)}
                   offsetY={design.elementOffsetsY.subtitleMm}
                   onOffsetChange={(v) => updateElementOffset("subtitleMm", v)}
                 />
@@ -1690,24 +1786,24 @@ export function PlaqueEditor({
 
             {activeTab === "export" ? (
               <div className="space-y-4">
-                {!venueId ? (
-                  <div className="border border-dashed border-graphite bg-void p-3 space-y-2.5">
-                    <div className="font-mono text-[10px] uppercase text-periwinkle">
+                {!venueId && !batch ? (
+                  <div className="border border-graphite bg-void p-3 space-y-2.5">
+                    <div className="font-mono text-[12px] uppercase text-periwinkle">
                       ПЕСОЧНИЦА БЕЗ ПРИВЯЗКИ К ЗАВЕДЕНИЮ
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] text-steel mb-1">
+                      <label className="block font-mono text-[12px] text-steel mb-1">
                         URL для QR-кода
                       </label>
                       <input
                         type="url"
                         value={standaloneUrl}
                         onChange={(e) => setStandaloneUrl(e.target.value)}
-                        className="w-full bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none focus:border-paper"
+                        className="w-full bg-carbon border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none focus:border-paper"
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] text-steel mb-1">
+                      <label className="block font-mono text-[12px] text-steel mb-1">
                         Кол-во табличек в пакете
                       </label>
                       <input
@@ -1720,15 +1816,15 @@ export function PlaqueEditor({
                             Math.max(1, Math.min(100, Number(e.target.value) || 1))
                           )
                         }
-                        className="w-full bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none"
+                        className="w-full bg-carbon border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none"
                       />
                     </div>
                   </div>
                 ) : null}
 
                 {/* Single Plaque Export */}
-                <div className="border border-dashed border-graphite bg-void p-3.5 space-y-2.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                <div className="border border-graphite bg-void p-3.5 space-y-2.5">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
                     ТЕКУЩАЯ ТАБЛИЧКА (#{activePreviewItem.code})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1738,7 +1834,7 @@ export function PlaqueEditor({
                       className="index-pill-btn text-[12px] py-2 justify-center"
                     >
                       <FileText size={14} />
-                      <span>PDF 1.4 (CorelDRAW)</span>
+                      <span>PDF 1.4</span>
                     </button>
                     <button
                       type="button"
@@ -1760,8 +1856,8 @@ export function PlaqueEditor({
                 </div>
 
                 {/* Standalone QR Export */}
-                <div className="border border-dashed border-graphite bg-void p-3.5 space-y-2.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+                <div className="border border-graphite bg-void p-3.5 space-y-2.5">
+                  <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
                     ТОЛЬКО QR-КОД (#{activePreviewItem.code})
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -1785,12 +1881,12 @@ export function PlaqueEditor({
                 </div>
 
                 {/* Batch ZIP & Sheet Imposition */}
-                <div className="border border-dashed border-graphite bg-void p-3.5 space-y-3">
+                <div className="border border-graphite bg-void p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-periwinkle">
-                      ПАКЕТНАЯ ПЕЧАТЬ ({effectiveItems.length} ШТ.)
+                    <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
+                      ПАКЕТНАЯ ПЕЧАТЬ ({printItems.length} ШТ.)
                     </span>
-                    <span className="font-mono text-[10px] text-steel">
+                    <span className="font-mono text-[12px] text-steel">
                       {impositionInfo.cols}×{impositionInfo.rows} / ЛИСТ (
                       {impositionInfo.totalSheets} СТР.)
                     </span>
@@ -1798,7 +1894,7 @@ export function PlaqueEditor({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block font-mono text-[10px] text-steel mb-1">
+                      <label className="block font-mono text-[12px] text-steel mb-1">
                         Лист раскладки
                       </label>
                       <select
@@ -1806,7 +1902,7 @@ export function PlaqueEditor({
                         onChange={(e) =>
                           setSheetPreset(e.target.value as SheetPreset)
                         }
-                        className="w-full bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[11px] text-paper outline-none"
+                        className="w-full bg-carbon border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none"
                       >
                         {(Object.keys(SHEET_DIMENSIONS_MM) as SheetPreset[]).map(
                           (k) => (
@@ -1818,7 +1914,7 @@ export function PlaqueEditor({
                       </select>
                     </div>
                     <div>
-                      <label className="block font-mono text-[10px] text-steel mb-1">
+                      <label className="block font-mono text-[12px] text-steel mb-1">
                         Зазор между макетами (мм)
                       </label>
                       <input
@@ -1831,13 +1927,14 @@ export function PlaqueEditor({
                             Math.max(0, Math.min(20, Number(e.target.value) || 0))
                           )
                         }
-                        className="w-full bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[11px] text-paper outline-none"
+                        className="w-full bg-carbon border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper outline-none"
                       />
                     </div>
                   </div>
 
                   <button
                     type="button"
+                    disabled={exporting || !impositionInfo.totalSheets}
                     onClick={handleDownloadImpositionPdf}
                     className="index-pill-btn w-full text-[12px] py-2 justify-center"
                   >
@@ -1852,6 +1949,7 @@ export function PlaqueEditor({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
+                      disabled={!printItems.length}
                       onClick={() => handleDownloadBatchZip("pdf")}
                       className="index-pill-btn-muted text-[12px] py-2 justify-center"
                     >
@@ -1860,6 +1958,7 @@ export function PlaqueEditor({
                     </button>
                     <button
                       type="button"
+                      disabled={!printItems.length}
                       onClick={() => handleDownloadBatchZip("svg")}
                       className="index-pill-btn-muted text-[12px] py-2 justify-center"
                     >
@@ -1869,24 +1968,25 @@ export function PlaqueEditor({
                   </div>
                 </div>
 
-                {exportStatus ? (
-                  <div className="border border-dashed border-periwinkle bg-void px-3 py-2 font-mono text-[11px] text-paper">
+                {!batch && exportStatus ? (
+                  <div className="border border-periwinkle bg-void px-3 py-2 font-mono text-[12px] text-paper">
                     {exportStatus}
                   </div>
                 ) : null}
               </div>
             ) : null}
           </div>
+          </details>
         </div>
 
         {/* Right Live Blueprint Canvas (Desktop) */}
         <div className="hidden lg:flex lg:col-span-7 xl:col-span-7 flex-col bg-void relative">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-dashed border-graphite">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-graphite">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowCenterGrid((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border font-mono text-[12px] uppercase cursor-pointer ${
                   showCenterGrid
                     ? "border-periwinkle text-paper"
                     : "border-graphite text-steel"
@@ -1898,7 +1998,7 @@ export function PlaqueEditor({
               <button
                 type="button"
                 onClick={() => setShowPrintOverlay((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border font-mono text-[12px] uppercase cursor-pointer ${
                   showPrintOverlay
                     ? "border-periwinkle text-paper"
                     : "border-graphite text-steel"
@@ -1910,7 +2010,7 @@ export function PlaqueEditor({
               <button
                 type="button"
                 onClick={() => setShowRuler((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed font-mono text-[10px] uppercase cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 border font-mono text-[12px] uppercase cursor-pointer ${
                   showRuler
                     ? "border-periwinkle text-paper"
                     : "border-graphite text-steel"
@@ -1922,7 +2022,7 @@ export function PlaqueEditor({
               <button
                 type="button"
                 onClick={() => setIsFullscreenPreview(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-dashed border-graphite text-ash hover:border-paper hover:text-paper font-mono text-[10px] uppercase cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-graphite text-ash hover:border-paper hover:text-paper font-mono text-[12px] uppercase cursor-pointer"
                 title="Развернуть для проверки QR"
               >
                 <Eye size={12} />
@@ -1930,8 +2030,8 @@ export function PlaqueEditor({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 font-mono text-[11px] text-steel">
-              <span>ZOOM</span>
+            <div className="flex items-center gap-2 font-mono text-[12px] text-steel">
+              <span>Масштаб</span>
               <input
                 type="range"
                 min={0.7}
@@ -1947,12 +2047,13 @@ export function PlaqueEditor({
             </div>
           </div>
 
-          <div className="flex-1 flex items-center justify-center p-8 min-h-[560px]">
+          <div className="flex-1 flex items-center justify-center p-6 min-h-[410px] overflow-auto">
             <PlaquePreview
               design={design}
               fonts={fonts}
               url={activePreviewItem.url}
               plaqueNumber={activePreviewItem.code}
+              onMove={moveElement}
               showGuides={showCenterGrid}
               showGrid={showCenterGrid}
               showPrintOverlay={showPrintOverlay}
@@ -1961,11 +2062,11 @@ export function PlaqueEditor({
             />
           </div>
 
-          <div className="px-4 py-2 border-t border-dashed border-graphite flex items-center justify-between font-mono text-[10px] text-steel">
+          <div className="px-4 py-2 border-t border-graphite flex items-center justify-between font-mono text-[12px] text-steel">
             <span className="truncate max-w-[420px]">
-              QR URL: {activePreviewItem.url}
+              Адрес QR · {activePreviewItem.url}
             </span>
-            <span>TEXT → VECTOR OUTLINES (OPENTYPE.JS)</span>
+            {!batch && <span>Текст в кривых</span>}
           </div>
         </div>
       </div>
@@ -1978,12 +2079,12 @@ export function PlaqueEditor({
           aria-modal="true"
           aria-label="Полноэкранный предпросмотр таблички"
         >
-          <div className="w-full max-w-[720px] flex items-center justify-between gap-3 border-b border-dashed border-graphite pb-3">
+          <div className="w-full max-w-[720px] flex items-center justify-between gap-3 border-b border-graphite pb-3">
             <div className="min-w-0">
-              <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-periwinkle">
+              <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
                 ПРОВЕРКА СКАНИРОВАНИЯ QR · #{activePreviewItem.code}
               </div>
-              <div className="font-mono text-[11px] text-ash truncate">
+              <div className="font-mono text-[12px] text-ash truncate">
                 {activePreviewItem.url}
               </div>
             </div>
@@ -2011,7 +2112,7 @@ export function PlaqueEditor({
             />
           </div>
 
-          <div className="font-mono text-[11px] text-steel text-center">
+          <div className="font-mono text-[12px] text-steel text-center">
             Наведите камеру второго смартфона на экран — направляющие и сетка
             скрыты для чистого скана.
           </div>

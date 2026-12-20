@@ -15,9 +15,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "What dimensions and materials are the 3D stickers?",
     },
     answer: {
-      ru: "Стандартный размер — 60 × 60 мм (квадрат со скруглёнными углами R5 или круг Ø60 мм). Сверху графика запечатана объёмной прозрачной линзой из оптической эпоксидной смолы (~1.8 мм), а внутри встроен NFC-чип NTAG213 на оригинальной клеевой основе 3M.",
-      ro: "Dimensiunea standard este 60 × 60 mm (pătrat cu colțuri rotunjite sau cerc Ø60 mm). Grafica este protejată de o lentilă 3D din rășină epoxidică transparentă (~1,8 mm), iar în interior se află cipul NFC NTAG213 pe adeziv industrial 3M.",
-      en: "Every sticker measures 60 × 60 mm (rounded square R5 or round Ø60 mm). Artwork is sealed beneath a crystal-clear ~1.8 mm 3D epoxy resin dome housing an NTAG213 NFC coil on genuine 3M backing.",
+      ru: "Квадрат 60 × 60 мм или круг диаметром 60 мм. Под прозрачным слоем эпоксидной смолы — печатный макет с QR. Внутри таблички есть NFC-чип.",
+      ro: "Pătrat de 60 × 60 mm sau cerc cu diametrul de 60 mm. Sub rășina epoxidică transparentă este imprimat codul QR. Plăcuța include un cip NFC.",
+      en: "Choose a 60 × 60 mm square or a 60 mm circle. Clear epoxy covers the printed QR code. The plaque also contains an NFC chip.",
     },
   },
   {
@@ -29,9 +29,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "Are the stickers waterproof and safe for daily table sanitizing?",
     },
     answer: {
-      ru: "Нет, эпоксидная смола полностью герметична: вода скатывается каплями, а регулярная протирка влажной салфеткой или антисептиком не стирает печать и QR-код.",
-      ro: "Da, rășina epoxidică este complet impermeabilă. Lichidele și curățarea zilnică cu dezinfectant nu afectează imprimarea sau codul QR.",
-      en: "Completely waterproof and wipe-resistant. Daily sanitizing sprays and spills bead cleanly off the sealed epoxy dome without fading the print.",
+      ru: "Перед использованием спирта или чистящих средств уточните, подходят ли они для покрытия вашей таблички.",
+      ro: "Înainte de a folosi alcool sau detergenți, verificați dacă sunt potriviți pentru suprafața plăcuței.",
+      en: "Before using alcohol or cleaners, check that they are suitable for your plaque’s finish.",
     },
   },
   {
@@ -43,9 +43,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "Do guests need an app, and does it work on both iPhone & Android?",
     },
     answer: {
-      ru: "Приложения не нужны. Все iPhone (начиная с XR/XS и новее) и 99% современных Android-смартфонов считывают NFC фоново. Если NFC у гостя выключен — достаточно навести обычную камеру на векторный QR-код на стикере.",
-      ro: "Nu este nevoie de nicio aplicație. Toate iPhone-urile recente și majoritatea telefoanelor Android citesc NFC instant. Dacă NFC-ul este oprit, camera foto scanează imediat codul QR.",
-      en: "Zero apps required. Modern iPhones (XR/XS and newer) and Android phones read the NFC chip automatically in background; camera QR works as an instant universal backup.",
+      ru: "Поддержка NFC зависит от модели и настроек телефона. Если касание не работает, попробуйте отсканировать QR камерой.",
+      ro: "Suportul NFC depinde de model și setări. Dacă atingerea nu funcționează, scanați codul QR cu camera.",
+      en: "NFC support depends on the phone model and settings. If tapping does not work, try scanning the QR code with the camera.",
     },
   },
   {
@@ -57,9 +57,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "Can I mix Google Reviews and TripAdvisor stickers in one order?",
     },
     answer: {
-      ru: "Да! Вы можете добавить в корзину, например, 6 стикеров Google и 4 стикера TripAdvisor — система автоматически сложит общее количество (10 шт.) и посчитает оптовую цену 250 лей за каждую штуку.",
-      ro: "Desigur! Puteți adăuga în coș, de exemplu, 6 buc. Google și 4 buc. TripAdvisor — sistemul adună cantitatea totală (10 buc.) și aplică prețul de 250 lei/buc.",
-      en: "Yes! Mix any Google, TripAdvisor, square, round, black, or white stickers in your cart — wholesale MDL pricing applies to the combined quantity.",
+      ru: "Можно заказать обе версии. Они отличаются оформлением и ссылкой на площадку. Для опта количество складывается.",
+      ro: "Puteți comanda ambele versiuni. Designul și linkul diferă. Cantitățile se adună pentru reducere.",
+      en: "You can order both. Each has its own artwork and destination. Both count toward the same volume tier.",
     },
   },
   {
@@ -71,9 +71,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "Can we update our target review link after stickers are installed?",
     },
     answer: {
-      ru: "Да, стикеры подключаются к нашей системе динамических редиректов scantap.review. Вы можете изменить целевой URL (Google Карты, TripAdvisor, меню или Instagram) в любой момент, и уже наклеенные стикеры сразу начнут открывать новый адрес.",
-      ro: "Da, fiecare autocolant folosește routerul nostru dinamic scantap.review. Destinația poate fi actualizată oricând fără să schimbați autocolantele fizice.",
-      en: "Yes. Every sticker routes through our dynamic redirect engine, letting us repoint tables or locations anytime without reprinting.",
+      ru: "Да. При изменении назначения в ScanTap напечатанный код остаётся прежним.",
+      ro: "Da. Când destinația se schimbă în ScanTap, codul tipărit rămâne același.",
+      en: "Yes. Updating the destination in ScanTap leaves the printed code unchanged.",
     },
   },
   {
@@ -85,9 +85,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "How does your MDL volume tier pricing work?",
     },
     answer: {
-      ru: "Чем больше общее количество стикеров в корзине, тем ниже цена за единицу: 1–2 шт. — 300 лей/шт., 3–4 шт. — 280 лей/шт., 5–9 шт. — 270 лей/шт., 10–49 шт. — 250 лей/шт., 50+ шт. — 200 лей/шт.",
-      ro: "Prețul scade automat odată cu volumul total din coș: 1–2 buc. → 300 lei/buc., 3–4 buc. → 280 lei/buc., 5–9 buc. → 270 lei/buc., 10–49 buc. → 250 lei/buc., 50+ buc. → 200 lei/buc.",
-      en: "Volume tiers automatically apply to total cart quantity: 1–2 pcs = 300 MDL/pc, 3–4 pcs = 280 MDL/pc, 5–9 pcs = 270 MDL/pc, 10–49 pcs = 250 MDL/pc, 50+ pcs = 200 MDL/pc.",
+      ru: "Цена зависит от общего количества табличек. Каждая табличка со своим дизайном стоит на 100 лей больше стандартной на той же ступени.",
+      ro: "Prețul depinde de cantitatea totală. Fiecare plăcuță personalizată costă cu 100 lei mai mult decât cea standard la același prag.",
+      en: "Pricing uses the total number of plaques. Each custom plaque adds 100 MDL to the standard price at that tier.",
     },
   },
   {
@@ -99,9 +99,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "Can you print custom 3D epoxy stickers with our logo and brand colors?",
     },
     answer: {
-      ru: "Да, выбирайте опцию «Свой цвет / лого» в каталоге. Мы адаптируем фон, логотип заведения и подпись, сохраняя читаемость QR-кода и объёмную заливку 3D-смолой.",
-      ro: "Da, selectați opțiunea «Logo / Culoare proprie» în catalog. Integrăm sigla dvs. păstrând contrastul optim al codului QR.",
-      en: "Yes — pick the Custom Brand option in our catalog and share your notes/logo during checkout.",
+      ru: "Выберите свой дизайн в каталоге. Доплата за собственный цвет или логотип — 100 лей за табличку. Готовые цвета входят в стандартную цену.",
+      ro: "Alegeți personalizarea în catalog. Culoarea proprie sau logoul costă 100 lei în plus pe plăcuță. Culorile standard sunt incluse.",
+      en: "Choose the custom option in the catalog. A custom color or logo adds 100 MDL per plaque. Stock colors are included.",
     },
   },
   {
@@ -113,9 +113,9 @@ export const FAQ_ITEMS: FaqItem[] = [
       en: "How much is shipping across Moldova, and how fast do you deliver?",
     },
     answer: {
-      ru: "Доставка по Кишинёву полностью бесплатная (0 лей). В остальные города и населённые пункты Молдовы заказы отправляем через службу Nova Posta. Также доступен самовывоз из шоурума: Кишинёв, ул. Мирон Костин, 25.",
-      ro: "Livrarea în Chișinău este complet gratuită (0 lei). În celelalte orașe și localități din Moldova expediem comenzile prin serviciul Nova Posta. De asemenea, puteți ridica comanda din showroom: Chișinău, str. Miron Costin 25.",
-      en: "Courier delivery within Chișinău is completely free (0 MDL). Orders to other cities and towns across Moldova are dispatched via Nova Posta. Pickup is also available at our showroom: 25 Miron Costin St, Chișinău.",
+      ru: "Уточните стоимость и сроки для вашего населённого пункта при подтверждении заказа.",
+      ro: "Confirmați costul și termenul pentru localitatea dvs. la plasarea comenzii.",
+      en: "Confirm delivery cost and timing for your location when you order.",
     },
   },
 ];

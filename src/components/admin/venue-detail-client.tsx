@@ -348,11 +348,11 @@ export function VenueDetailClient({
   return (
     <div className="space-y-8">
       {/* Breadcrumb & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-dashed border-graphite">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-graphite">
         <div>
           <Link
             href={adminBasePath}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-steel hover:text-paper mb-2"
+            className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase text-steel hover:text-paper mb-2"
           >
             <ArrowLeft size={13} />
             <span>Ко всем заведениям</span>
@@ -362,7 +362,7 @@ export function VenueDetailClient({
             <button
               type="button"
               onClick={handleToggleActive}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] uppercase cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[12px] uppercase cursor-pointer ${
                 venue.isActive
                   ? "border-paper text-paper"
                   : "border-graphite text-steel"
@@ -390,8 +390,8 @@ export function VenueDetailClient({
 
         <div className="flex items-center gap-4">
           <div className="bg-carbon index-dashed-void px-4 py-2 text-right">
-            <div className="font-mono text-[10px] text-steel">ВСЕГО СКАНОВ</div>
-            <div className="text-[22px] font-black text-paper tabular-nums leading-tight">
+            <div className="font-mono text-[12px] text-steel">ВСЕГО СКАНОВ</div>
+            <div className="text-[22px] font-medium text-paper tabular-nums leading-tight">
               {totalScans}
             </div>
           </div>
@@ -407,20 +407,25 @@ export function VenueDetailClient({
         </div>
       </div>
 
-      {/* Venue Routing Settings */}
+      <nav aria-label="Быстрый переход" className="flex flex-wrap gap-2">
+        <a className="dt-btn-secondary" href="#venue-settings">Назначение</a>
+        <a className="dt-btn-secondary" href="#venue-print">Макет и печать</a>
+        <a className="dt-btn-secondary" href="#venue-qr">QR и NFC</a>
+        <a className="dt-btn-secondary" href="#venue-stats">Аналитика</a>
+      </nav>
       <form
-        onSubmit={handleSaveVenue}
+        id="venue-settings" onSubmit={handleSaveVenue}
         className="bg-carbon index-dashed-void p-5 sm:p-6 space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-dashed border-void pb-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-periwinkle">
-            НАСТРОЙКИ РЕДИРЕКТА (МГНОВЕННОЕ ОБНОВЛЕНИЕ ССЫЛКИ)
+        <div className="flex items-center justify-between border-b border-void pb-3">
+          <span className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
+            Назначение ссылки заведения
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block font-mono text-[10px] uppercase text-ash mb-1">
+            <label className="block font-mono text-[12px] uppercase text-ash mb-1">
               Название заведения
             </label>
             <input
@@ -428,11 +433,11 @@ export function VenueDetailClient({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-void border border-dashed border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
+              className="w-full bg-void border border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] uppercase text-ash mb-1">
+            <label className="block font-mono text-[12px] uppercase text-ash mb-1">
               Slug ({publicBaseUrl}/{slug})
             </label>
             <input
@@ -440,13 +445,13 @@ export function VenueDetailClient({
               required
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase())}
-              className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
+              className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
             />
           </div>
         </div>
 
         <div>
-          <label className="block font-mono text-[10px] uppercase text-ash mb-1">
+          <label className="block font-mono text-[12px] uppercase text-ash mb-1">
             Основная целевая ссылка (Google Reviews / сайт)
           </label>
           <div className="flex flex-col sm:flex-row gap-2">
@@ -455,7 +460,7 @@ export function VenueDetailClient({
               required
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
-              className="flex-1 bg-void border border-dashed border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
+              className="flex-1 bg-void border border-graphite px-3 py-2 text-[13px] text-paper outline-none focus:border-paper"
             />
             <button
               type="button"
@@ -477,7 +482,7 @@ export function VenueDetailClient({
             </a>
           </div>
           {urlCheckMsg ? (
-            <div className="mt-1.5 font-mono text-[11px] text-periwinkle">
+            <div className="mt-1.5 font-mono text-[12px] text-periwinkle">
               {urlCheckMsg}
             </div>
           ) : null}
@@ -485,14 +490,14 @@ export function VenueDetailClient({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <div>
-            <label className="block font-mono text-[10px] uppercase text-ash mb-1">
+            <label className="block font-mono text-[12px] uppercase text-ash mb-1">
               Режим QR/NFC для печати
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setPlaqueMode("unique")}
-                className={`py-2 px-3 border border-dashed text-[12px] cursor-pointer ${
+                className={`py-2 px-3 border text-[12px] cursor-pointer ${
                   plaqueMode === "unique"
                     ? "border-paper bg-void text-paper"
                     : "border-graphite bg-void/40 text-steel"
@@ -503,7 +508,7 @@ export function VenueDetailClient({
               <button
                 type="button"
                 onClick={() => setPlaqueMode("shared")}
-                className={`py-2 px-3 border border-dashed text-[12px] cursor-pointer ${
+                className={`py-2 px-3 border text-[12px] cursor-pointer ${
                   plaqueMode === "shared"
                     ? "border-paper bg-void text-paper"
                     : "border-graphite bg-void/40 text-steel"
@@ -516,7 +521,7 @@ export function VenueDetailClient({
 
           {plaqueMode === "shared" ? (
             <div>
-              <label className="block font-mono text-[10px] uppercase text-ash mb-1">
+              <label className="block font-mono text-[12px] uppercase text-ash mb-1">
                 Тираж одинаковых табличек (для листа и ZIP)
               </label>
               <input
@@ -529,12 +534,12 @@ export function VenueDetailClient({
                     Math.max(1, Math.min(100, Number(e.target.value) || 1))
                   )
                 }
-                className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
+                className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[13px] text-paper outline-none focus:border-paper"
               />
             </div>
           ) : (
             <div className="flex items-end">
-              <div className="font-mono text-[11px] text-steel pb-2">
+              <div className="font-mono text-[12px] text-steel pb-2">
                 Прямых переходов на /{venue.slug}:{" "}
                 <span className="text-paper">{venue.directScans}</span>
               </div>
@@ -543,12 +548,12 @@ export function VenueDetailClient({
         </div>
 
         {venueError ? (
-          <div className="border border-dashed border-paper/60 bg-void px-3 py-2 font-mono text-[12px] text-paper">
+          <div className="border border-paper/60 bg-void px-3 py-2 font-mono text-[12px] text-paper">
             {venueError}
           </div>
         ) : null}
         {venueMessage ? (
-          <div className="border border-dashed border-periwinkle bg-void px-3 py-2 font-mono text-[12px] text-periwinkle">
+          <div className="border border-periwinkle bg-void px-3 py-2 font-mono text-[12px] text-periwinkle">
             {venueMessage}
           </div>
         ) : null}
@@ -562,7 +567,7 @@ export function VenueDetailClient({
       </form>
 
       {/* Scan Telemetry & Analytics */}
-      <VenueAnalytics
+      <section id="venue-stats"><VenueAnalytics
         dailyScans={analytics.dailyScans}
         deviceBreakdown={analytics.deviceBreakdown}
         topPlaques={[...plaquesList]
@@ -570,13 +575,13 @@ export function VenueDetailClient({
           .map((p) => ({ code: p.code, scanCount: p.scanCount }))}
         directScans={venue.directScans}
         totalScans={totalScans}
-      />
+      /></section>
 
       {/* NFC Links & Individual Plaque Tracking */}
-      <section className="bg-carbon index-dashed-void p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-void pb-4">
+      <section id="venue-qr" className="bg-carbon index-dashed-void p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-void pb-4">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-periwinkle">
+            <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
               ССЫЛКИ ДЛЯ NFC-ЧИПОВ И ИНДИВИДУАЛЬНЫЙ ТРЕКИНГ
             </div>
             <p className="text-[13px] text-steel mt-0.5">
@@ -624,19 +629,19 @@ export function VenueDetailClient({
           const current = nfcLinksList[safeIdx];
           const nextItem = nfcLinksList[safeIdx + 1];
           return (
-            <div className="bg-void border border-dashed border-periwinkle p-5 space-y-4">
+            <div className="bg-void border border-periwinkle p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase text-periwinkle">
+                <span className="font-mono text-[12px] uppercase text-periwinkle">
                   ПООЧЕРЁДНАЯ ПРОШИВКА NFC · {safeIdx + 1} ИЗ{" "}
                   {nfcLinksList.length}
                 </span>
-                <span className="font-mono text-[11px] text-steel">
+                <span className="font-mono text-[12px] text-steel">
                   #{current.code}
                 </span>
               </div>
 
-              <div className="bg-carbon border border-dashed border-graphite p-4 text-center space-y-2">
-                <div className="text-[28px] font-black tracking-[-0.02em] text-paper">
+              <div className="bg-carbon border border-graphite p-4 text-center space-y-2">
+                <div className="text-[28px] font-medium tracking-[-0.02em] text-paper">
                   Табличка #{current.code}
                 </div>
                 <div className="font-mono text-[13px] text-periwinkle break-all">
@@ -686,7 +691,7 @@ export function VenueDetailClient({
                   type="button"
                   disabled={safeIdx === 0}
                   onClick={() => setNfcQueueIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[12px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft size={14} />
                   <span>Предыдущая</span>
@@ -699,7 +704,7 @@ export function VenueDetailClient({
                       Math.min(nfcLinksList.length - 1, i + 1)
                     )
                   }
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-mono text-[12px] text-steel hover:text-paper disabled:opacity-40 cursor-pointer"
                 >
                   <span>Следующая</span>
                   <ChevronRight size={14} />
@@ -710,9 +715,9 @@ export function VenueDetailClient({
         })() : null}
 
         {/* Add Plaques Controls */}
-        <div className="flex flex-col lg:flex-row gap-3 justify-between bg-void border border-dashed border-graphite p-3.5">
+        <div className="flex flex-col lg:flex-row gap-3 justify-between bg-void border border-graphite p-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] text-steel">
+            <span className="font-mono text-[12px] text-steel">
               Партия:
             </span>
             <input
@@ -725,14 +730,14 @@ export function VenueDetailClient({
                   Math.max(1, Math.min(100, Number(e.target.value) || 1))
                 )
               }
-              className="w-16 bg-carbon border border-dashed border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
+              className="w-16 bg-carbon border border-graphite px-2 py-1.5 font-mono text-[12px] text-paper outline-none"
             />
             <input
               type="text"
               value={batchPrefix}
               onChange={(e) => setBatchPrefix(e.target.value.toLowerCase())}
               placeholder="Префикс (напр. t → t1)"
-              className="w-40 bg-carbon border border-dashed border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
+              className="w-40 bg-carbon border border-graphite px-2.5 py-1.5 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
             />
             <button
               type="button"
@@ -754,7 +759,7 @@ export function VenueDetailClient({
               value={customCode}
               onChange={(e) => setCustomCode(e.target.value.toLowerCase())}
               placeholder="Свой код (напр. table-5)"
-              className="bg-carbon border border-dashed border-graphite px-3 py-1.5 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
+              className="bg-carbon border border-graphite px-3 py-1.5 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
             />
             <button
               type="submit"
@@ -767,15 +772,15 @@ export function VenueDetailClient({
         </div>
 
         {plaqueError ? (
-          <div className="border border-dashed border-paper/60 bg-void px-3 py-2 font-mono text-[12px] text-paper">
+          <div className="border border-paper/60 bg-void px-3 py-2 font-mono text-[12px] text-paper">
             {plaqueError}
           </div>
         ) : null}
 
         {plaqueMode === "shared" ? (
-          <div className="bg-void border border-dashed border-graphite p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="bg-void border border-graphite p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[11px] uppercase text-steel mb-1">
+              <div className="font-mono text-[12px] uppercase text-steel mb-1">
                 ОБЩИЙ URL ДЛЯ ВСЕХ {sharedQuantity} ТАБЛИЧЕК
               </div>
               <div className="font-mono text-[14px] text-paper">
@@ -805,17 +810,17 @@ export function VenueDetailClient({
               return (
                 <div
                   key={plaque.id}
-                  className="bg-void border border-dashed border-graphite p-3 flex flex-col lg:flex-row lg:items-center gap-3"
+                  className="bg-void border border-graphite p-3 flex flex-col lg:flex-row lg:items-center gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-[240px]">
-                    <span className="font-mono text-[12px] font-medium px-2 py-1 border border-dashed border-graphite text-periwinkle">
+                    <span className="font-mono text-[12px] font-medium px-2 py-1 border border-graphite text-periwinkle">
                       #{plaque.code}
                     </span>
                     <div className="min-w-0">
                       <div className="font-mono text-[12px] text-paper truncate">
                         {shortUrl.replace(/^https?:\/\//, "")}
                       </div>
-                      <div className="font-mono text-[10px] text-steel">
+                      <div className="font-mono text-[12px] text-steel">
                         Сканов: {plaque.scanCount}
                       </div>
                     </div>
@@ -844,7 +849,7 @@ export function VenueDetailClient({
                         }))
                       }
                       placeholder={`По умолчанию → ${venue.targetUrl}`}
-                      className="flex-1 bg-carbon border border-dashed border-graphite px-2.5 py-1.5 text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                      className="flex-1 bg-carbon border border-graphite px-2.5 py-1.5 text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
                     />
                     <div className="flex items-center gap-1.5 shrink-0">
                       {changed ? (
@@ -852,7 +857,7 @@ export function VenueDetailClient({
                           type="button"
                           disabled={savingOverrideId === plaque.id}
                           onClick={() => handleSaveOverride(plaque.id)}
-                          className="index-pill-btn text-[11px] py-1 px-3"
+                          className="index-pill-btn text-[12px] py-1 px-3"
                         >
                           {savingOverrideId === plaque.id ? "..." : "Сохранить"}
                         </button>
@@ -861,7 +866,7 @@ export function VenueDetailClient({
                         href={`/${venue.slug}/${plaque.code}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 border border-dashed border-graphite text-steel hover:text-paper"
+                        className="p-1.5 border border-graphite text-steel hover:text-paper"
                         title="Проверить редирект"
                       >
                         <ArrowUpRight size={13} />
@@ -869,7 +874,7 @@ export function VenueDetailClient({
                       <button
                         type="button"
                         onClick={() => handleDeletePlaque(plaque.id)}
-                        className="p-1.5 border border-dashed border-graphite text-steel hover:text-paper cursor-pointer"
+                        className="p-1.5 border border-graphite text-steel hover:text-paper cursor-pointer"
                         title="Удалить табличку"
                       >
                         <Trash2 size={13} />
@@ -881,7 +886,7 @@ export function VenueDetailClient({
             })}
           </div>
         ) : (
-          <div className="text-[13px] text-steel border border-dashed border-graphite bg-void p-4">
+          <div className="text-[13px] text-steel border border-graphite bg-void p-4">
             Индивидуальных кодов пока нет — используется общий адрес{" "}
             <span className="font-mono text-paper">/{venue.slug}</span>.
           </div>
@@ -889,14 +894,14 @@ export function VenueDetailClient({
       </section>
 
       {/* Embedded Plaque Prepress Visual Editor */}
-      <section className="space-y-3">
+      <section id="venue-print" className="space-y-3">
         <div>
           <span className="index-eyebrow mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-periwinkle inline-block" />
-            PLAQUE DESIGNER &amp; PRINT EXPORT
+            МАКЕТ И ПЕЧАТЬ
           </span>
           <h2 className="index-subheading text-paper">
-            Визуальный редактор и экспорт для CorelDRAW
+            Редактор табличек и экспорт PDF
           </h2>
         </div>
 

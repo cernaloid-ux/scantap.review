@@ -1,6 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
+  date,
   index,
   integer,
   jsonb,
@@ -34,13 +36,21 @@ export const venues = pgTable("venues", {
     .notNull(),
 });
 
+export const plaqueBatches = pgTable("plaque_batches", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  batchDate: date("batch_date").notNull(),
+  templateId: text("template_id").notNull(),
+  designConfig: jsonb("design_config").$type<PlaqueDesignConfig>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("plaque_batches_date_idx").on(table.batchDate)]);
+
 export const plaques = pgTable(
   "plaques",
   {
     id: uuid("id").defaultRandom().primaryKey(),
     venueId: uuid("venue_id")
-      .notNull()
       .references(() => venues.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id").references(() => plaqueBatches.id, { onDelete: "restrict" }),
     code: text("code").notNull(),
     targetUrlOverride: text("target_url_override"),
     scanCount: integer("scan_count").default(0).notNull(),
@@ -50,6 +60,8 @@ export const plaques = pgTable(
       .notNull(),
   },
   (table) => [
+    check("plaques_one_owner", sql`num_nonnulls(${table.venueId}, ${table.batchId}) = 1`),
+    uniqueIndex("plaques_batch_code_uidx").on(table.batchId, table.code),
     uniqueIndex("plaques_venue_code_uidx").on(table.venueId, table.code),
     index("plaques_venue_id_idx").on(table.venueId),
   ]
@@ -146,7 +158,6 @@ export const scanEvents = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     venueId: uuid("venue_id")
-      .notNull()
       .references(() => venues.id, { onDelete: "cascade" }),
     plaqueId: uuid("plaque_id").references(() => plaques.id, {
       onDelete: "set null",
@@ -167,6 +178,7 @@ export const venuesRelations = relations(venues, ({ many }) => ({
 }));
 
 export const plaquesRelations = relations(plaques, ({ one }) => ({
+  batch: one(plaqueBatches, { fields: [plaques.batchId], references: [plaqueBatches.id] }),
   venue: one(venues, {
     fields: [plaques.venueId],
     references: [venues.id],

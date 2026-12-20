@@ -87,10 +87,10 @@ export function VenueAnalytics({
 
   return (
     <section className="bg-carbon index-dashed-void p-5 sm:p-6 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-void pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-void pb-3">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-periwinkle">
-            SCAN TELEMETRY · BLUEPRINT ANALYTICS
+          <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
+            Аналитика переходов
           </div>
           <p className="text-[12px] text-steel mt-0.5">
             Всего переходов: <span className="text-paper font-mono">{totalScans}</span>{" "}
@@ -99,7 +99,7 @@ export function VenueAnalytics({
           </p>
         </div>
 
-        <div className="inline-flex border border-dashed border-graphite bg-void p-0.5 self-start sm:self-auto">
+        <div className="inline-flex border border-graphite bg-void p-0.5 self-start sm:self-auto">
           {([14, 30] as const).map((days) => (
             <button
               key={days}
@@ -108,7 +108,7 @@ export function VenueAnalytics({
                 setRange(days);
                 setHoveredIdx(null);
               }}
-              className={`px-3 py-1 font-mono text-[10px] uppercase cursor-pointer ${
+              className={`px-3 py-1 font-mono text-[12px] uppercase cursor-pointer ${
                 range === days
                   ? "bg-carbon text-paper"
                   : "text-steel hover:text-paper"
@@ -122,8 +122,8 @@ export function VenueAnalytics({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Blueprint SVG Line Chart */}
-        <div className="lg:col-span-7 bg-void border border-dashed border-graphite p-4 space-y-3">
-          <div className="flex items-center justify-between font-mono text-[10px] text-steel">
+        <div className="lg:col-span-7 bg-void border border-graphite p-4 space-y-3">
+          <div className="flex items-center justify-between font-mono text-[12px] text-steel">
             <span>
               {hoveredPoint
                 ? `${hoveredPoint.label}: ${hoveredPoint.count} сканов`
@@ -192,12 +192,12 @@ export function VenueAnalytics({
 
         {/* Device OS Breakdown & Top Plaques */}
         <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
-          <div className="bg-void border border-dashed border-graphite p-4 space-y-2.5">
-            <div className="font-mono text-[10px] uppercase text-steel">
+          <div className="bg-void border border-graphite p-4 space-y-2.5">
+            <div className="font-mono text-[12px] uppercase text-steel">
               УСТРОЙСТВА (ПО ЛОГУ)
             </div>
             {deviceTotal === 0 ? (
-              <div className="font-mono text-[11px] text-steel">
+              <div className="font-mono text-[12px] text-steel">
                 События появятся после первых переходов.
               </div>
             ) : (
@@ -207,7 +207,7 @@ export function VenueAnalytics({
                     deviceTotal > 0 ? Math.round((d.count / deviceTotal) * 100) : 0;
                   return (
                     <div key={d.deviceType} className="space-y-1">
-                      <div className="flex items-center justify-between font-mono text-[11px]">
+                      <div className="flex items-center justify-between font-mono text-[12px]">
                         <span className="text-ash">
                           {DEVICE_LABELS[d.deviceType]}
                         </span>
@@ -228,20 +228,20 @@ export function VenueAnalytics({
             )}
           </div>
 
-          <div className="bg-void border border-dashed border-graphite p-4 space-y-2">
-            <div className="font-mono text-[10px] uppercase text-steel">
+          <div className="bg-void border border-graphite p-4 space-y-2">
+            <div className="font-mono text-[12px] uppercase text-steel">
               ТОП ТАБЛИЧЕК
             </div>
             {topPlaques.length === 0 && directScans === 0 ? (
-              <div className="font-mono text-[11px] text-steel">
+              <div className="font-mono text-[12px] text-steel">
                 Переходов пока не зафиксировано.
               </div>
             ) : (
-              <div className="space-y-1.5 font-mono text-[11px]">
+              <div className="space-y-1.5 font-mono text-[12px]">
                 {topPlaques.slice(0, 5).map((p) => (
                   <div
                     key={p.code}
-                    className="flex items-center justify-between border-b border-dashed border-carbon pb-1 last:border-b-0 last:pb-0"
+                    className="flex items-center justify-between border-b border-carbon pb-1 last:border-b-0 last:pb-0"
                   >
                     <span className="text-periwinkle">#{p.code}</span>
                     <span className="text-paper tabular-nums">
@@ -250,7 +250,7 @@ export function VenueAnalytics({
                   </div>
                 ))}
                 {directScans > 0 ? (
-                  <div className="flex items-center justify-between pt-1 border-t border-dashed border-carbon text-steel">
+                  <div className="flex items-center justify-between pt-1 border-t border-carbon text-steel">
                     <span>Прямой URL (общий)</span>
                     <span className="text-paper tabular-nums">{directScans}</span>
                   </div>

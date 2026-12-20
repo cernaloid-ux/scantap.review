@@ -1,3 +1,4 @@
+import Image from "next/image";
 import React from "react";
 import type { MediaAsset } from "@/lib/media";
 
@@ -20,7 +21,8 @@ export function InlineVisual({
   const isCircular = asset.src.includes("round");
 
   return (
-    <img
+    <Image
+      unoptimized
       src={asset.src}
       alt={alt}
       width={asset.width}

@@ -16,7 +16,8 @@ export default function FaqPage() {
   const categories: { id: "all" | FaqItem["category"]; label: string }[] = [
     {
       id: "all",
-      label: locale === "ro" ? "Toate" : locale === "en" ? "All" : "Все вопросы",
+      label:
+        locale === "ro" ? "Toate" : locale === "en" ? "All" : "Все вопросы",
     },
     {
       id: "hardware",
@@ -33,11 +34,21 @@ export default function FaqPage() {
     },
     {
       id: "pricing",
-      label: locale === "ro" ? "Prețuri MDL" : locale === "en" ? "MDL Pricing" : "Цены в леях",
+      label:
+        locale === "ro"
+          ? "Prețuri MDL"
+          : locale === "en"
+            ? "MDL Pricing"
+            : "Цены в леях",
     },
     {
       id: "delivery",
-      label: locale === "ro" ? "Livrare Moldova" : locale === "en" ? "Delivery" : "Доставка",
+      label:
+        locale === "ro"
+          ? "Livrare Moldova"
+          : locale === "en"
+            ? "Delivery"
+            : "Доставка",
     },
   ];
 
@@ -62,20 +73,14 @@ export default function FaqPage() {
               <HelpCircle size={13} className="text-[#6798ff]" />
               <span>FAQ · SCANTAP.REVIEW</span>
             </div>
-            <h1 className="text-[36px] sm:text-[52px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
+            <h1 className="text-[36px] sm:text-[56px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
               {locale === "ro"
                 ? "Întrebări frecvente"
                 : locale === "en"
                   ? "Frequently Asked Questions"
                   : "Частые вопросы"}
             </h1>
-            <p className="text-[16px] text-[#a7a7a7]">
-              {locale === "ro"
-                ? "Tot ce trebuie să știți despre rășina 3D, dimensiunea 60×60 mm, prețurile în MDL și livrarea în Chișinău sau Moldova."
-                : locale === "en"
-                  ? "Everything about our 6×6 cm epoxy stickers, NFC + QR support, wholesale MDL pricing, Chișinău delivery, and Nova Posta."
-                  : "Ответы про эпоксидную смолу 3D, размер 6×6 см, опт в MDL, бесплатную доставку по Кишинёву и отправку по Молдове через Nova Posta."}
-            </p>
+            <p className="text-[16px] text-[#a7a7a7]">{t.footer.tagline}</p>
           </div>
 
           {/* Search & Category Tabs */}
@@ -83,7 +88,7 @@ export default function FaqPage() {
             <div className="relative">
               <Search
                 size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7c7c7c]"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#a7a7a7]"
               />
               <input
                 type="search"
@@ -120,12 +125,24 @@ export default function FaqPage() {
 
           {/* Accordion List */}
           <div className="space-y-3">
+            {!filtered.length && (
+              <p role="status">
+                {
+                  {
+                    ru: "Ничего не найдено. Попробуйте другой запрос.",
+                    ro: "Niciun rezultat. Încercați altă căutare.",
+                    en: "No results. Try another search.",
+                  }[locale]
+                }
+              </p>
+            )}
             {filtered.map((item) => {
               const isOpen = openId === item.id;
               return (
                 <div key={item.id} className="dt-card overflow-hidden">
                   <button
                     type="button"
+                    aria-expanded={isOpen}
                     onClick={() => setOpenId(isOpen ? "" : item.id)}
                     className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#1e1e1e]/40"
                   >

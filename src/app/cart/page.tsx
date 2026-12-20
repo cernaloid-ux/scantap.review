@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   ArrowRight,
   CheckCircle2,
@@ -11,19 +12,21 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import React, { useState } from "react";
+import { formatUnitPrices } from "@/lib/pricing";
 import { useCart } from "@/components/cart/cart-context";
 import { PublicShell } from "@/components/site/public-shell";
 import { useI18n } from "@/i18n/provider";
 
 export default function CartPage() {
-  const { items, updateQuantity, removeItem, clearCart, summary } = useCart();
+  const { items, ready, updateQuantity, removeItem, clearCart, summary } =
+    useCart();
   const { locale, t } = useI18n();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [venueName, setVenueName] = useState("");
-  const [city, setCity] = useState("Кишинёв");
+  const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
@@ -38,10 +41,13 @@ export default function CartPage() {
 
   const progressText =
     summary.nextTier.nextTierMinQty === null
-      ? t.cart.progressMax
+      ? t.cart.progressMax.replace(
+          "{price}",
+          formatUnitPrices(summary.prices, t.cart),
+        )
       : t.cart.progressRemaining
           .replace("{count}", String(summary.nextTier.missingQty))
-          .replace("{price}", String(summary.nextTier.nextTierPriceMdl));
+          .replace("{price}", formatUnitPrices(summary.nextPrices, t.cart));
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +87,7 @@ export default function CartPage() {
       };
 
       if (!res.ok) {
-        setError(data.error || "Ошибка оформления заказа.");
+        setError(res.status === 429 ? t.cart.retry : t.cart.failed);
         return;
       }
 
@@ -92,7 +98,7 @@ export default function CartPage() {
       });
       clearCart();
     } catch {
-      setError("Сетевая ошибка. Позвоните нам: +373 76 720 214");
+      setError(t.cart.call + " " + t.common.phoneValue);
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +135,8 @@ export default function CartPage() {
               </p>
               <div className="rounded-[8px] border border-[#1e1e1e] bg-[#0a0a0a] p-4 flex flex-wrap items-center justify-between gap-4 font-mono text-[13px]">
                 <span className="text-white">
-                  {orderSuccess.quantity} {locale === "ro" ? "buc." : locale === "en" ? "pcs" : "шт."} ·{" "}
+                  {orderSuccess.quantity}{" "}
+                  {locale === "ro" ? "buc." : locale === "en" ? "pcs" : "шт."} ·{" "}
                   {orderSuccess.totalMdl} {t.common.mdlUnit}
                 </span>
                 <span className="text-[#6798ff]">{t.cart.freeLabel}</span>
@@ -139,6 +146,8 @@ export default function CartPage() {
                 <ArrowRight size={14} />
               </Link>
             </div>
+          ) : !ready ? (
+            <p role="status">{t.cart.loading}</p>
           ) : items.length === 0 ? (
             <div className="dt-card p-10 text-center max-w-[620px] mx-auto space-y-4">
               <div className="w-12 h-12 rounded-[8px] border border-[#313131] bg-[#0a0a0a] flex items-center justify-center mx-auto">
@@ -171,34 +180,38 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                {items.map((item) => (
+                {items.map((item, index) => (
                   <div
                     key={item.id}
                     className="dt-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <img
+                      <Image
+                        unoptimized
+                        width={64}
+                        height={64}
                         src={item.imageSrc}
                         alt={item.title[locale]}
-                        className="w-18 h-18 rounded-[6px] object-cover border border-[#313131] bg-black shrink-0"
+                        className="w-18 h-18 rounded-[8px] object-cover border border-[#313131] bg-black shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="text-[15px] font-medium text-white truncate">
+                        <div className="text-[15px] font-medium text-white">
                           {item.title[locale]}
                         </div>
                         <div className="font-mono text-[12px] text-[#a7a7a7] mt-1">
                           {item.shape === "round"
                             ? t.common.round6x6
                             : t.common.square6x6}{" "}
-                          · {summary.unitPriceMdl} {t.common.perPiece}
+                          · {summary.unitPrices[index]} {t.common.perPiece}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="inline-flex items-center rounded-[6px] border border-[#313131] bg-[#0a0a0a]">
+                      <div className="inline-flex items-center rounded-[8px] border border-[#313131] bg-[#0a0a0a]">
                         <button
                           type="button"
+                          aria-label={t.cart.decrease}
                           onClick={() =>
                             updateQuantity(item.id, item.quantity - 1)
                           }
@@ -211,6 +224,7 @@ export default function CartPage() {
                           min={1}
                           max={500}
                           value={item.quantity}
+                          aria-label={t.catalog.quantityLabel}
                           onChange={(e) =>
                             updateQuantity(item.id, Number(e.target.value) || 1)
                           }
@@ -218,6 +232,7 @@ export default function CartPage() {
                         />
                         <button
                           type="button"
+                          aria-label={t.cart.increase}
                           onClick={() =>
                             updateQuantity(item.id, item.quantity + 1)
                           }
@@ -228,14 +243,14 @@ export default function CartPage() {
                       </div>
 
                       <div className="font-mono text-[14px] font-semibold text-white w-24 text-right">
-                        {item.quantity * summary.unitPriceMdl}{" "}
+                        {item.quantity * summary.unitPrices[index]}{" "}
                         {t.common.mdlUnit}
                       </div>
 
                       <button
                         type="button"
                         onClick={() => removeItem(item.id)}
-                        className="p-1.5 text-[#7c7c7c] hover:text-white cursor-pointer"
+                        className="p-1.5 text-[#a7a7a7] hover:text-white cursor-pointer"
                         title={t.cart.removeItem}
                       >
                         <Trash2 size={15} />
@@ -254,8 +269,9 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between gap-3 text-[#a7a7a7]">
                     <span>{t.cart.unitPrice}</span>
-                    <span className="font-mono text-[#6798ff] shrink-0 text-right">
-                      {summary.unitPriceMdl} {t.common.perPiece}
+                    <span className="text-[#6798ff] text-right text-sm">
+                      {formatUnitPrices(summary.prices, t.cart)}{" "}
+                      {t.common.perPiece}
                     </span>
                   </div>
                   {summary.savingsMdl > 0 ? (
@@ -301,10 +317,14 @@ export default function CartPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="firstNameLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.firstNameLabel} *
                       </label>
                       <input
+                        id="firstNameLabel"
                         type="text"
                         required
                         minLength={2}
@@ -314,10 +334,14 @@ export default function CartPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="lastNameLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.lastNameLabel} *
                       </label>
                       <input
+                        id="lastNameLabel"
                         type="text"
                         required
                         minLength={2}
@@ -330,10 +354,14 @@ export default function CartPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="phoneLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.phoneLabel} *
                       </label>
                       <input
+                        id="phoneLabel"
                         type="tel"
                         required
                         minLength={6}
@@ -344,10 +372,14 @@ export default function CartPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="venueNameLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.venueNameLabel} *
                       </label>
                       <input
+                        id="venueNameLabel"
                         type="text"
                         required
                         minLength={2}
@@ -361,39 +393,58 @@ export default function CartPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="cityLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.cityLabel} *
                       </label>
                       <input
+                        id="cityLabel"
                         type="text"
                         required
                         minLength={2}
+                        placeholder={locale === "ru" ? "Кишинёв" : "Chișinău"}
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
                         className="w-full rounded-[8px] border border-[#313131] bg-[#0a0a0a] px-3.5 py-2.5 text-[14px] text-white outline-none focus:border-[#6798ff]"
                       />
                     </div>
                     <div>
-                      <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                      <label
+                        htmlFor="addressLabel"
+                        className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                      >
                         {t.cart.addressLabel} *
                       </label>
                       <input
+                        id="addressLabel"
                         type="text"
                         required
                         minLength={4}
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        placeholder="ул. Штефан чел Маре, 112"
+                        placeholder={
+                          locale === "ru"
+                            ? "Улица, дом"
+                            : locale === "ro"
+                              ? "Strada și numărul"
+                              : "Street and number"
+                        }
                         className="w-full rounded-[8px] border border-[#313131] bg-[#0a0a0a] px-3.5 py-2.5 text-[14px] text-white outline-none focus:border-[#6798ff]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[11px] uppercase text-[#a7a7a7] mb-1.5">
+                    <label
+                      htmlFor="commentLabel"
+                      className="block font-mono text-[12px] uppercase text-[#a7a7a7] mb-1.5"
+                    >
                       {t.cart.commentLabel}
                     </label>
                     <textarea
+                      id="commentLabel"
                       rows={3}
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
@@ -403,7 +454,7 @@ export default function CartPage() {
                   </div>
 
                   {error ? (
-                    <div className="rounded-[6px] border border-[#454545] bg-[#0a0a0a] px-3 py-2 font-mono text-[12px] text-white">
+                    <div role="alert" className="dt-error">
                       {error}
                     </div>
                   ) : null}

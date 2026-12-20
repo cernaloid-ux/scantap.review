@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { degrees, PDFDocument, rgb, type PDFImage, type PDFPage } from "pdf-lib";
+import { degrees, LineCapStyle, PDFDocument, rgb, type PDFImage, type PDFPage } from "pdf-lib";
 import type { PlaqueDesignConfig } from "@/types/plaque";
 import type { PrepressFontSet } from "./fonts";
 import {
@@ -182,7 +182,9 @@ async function drawLayoutOntoPdfPage(params: {
         ...(item.stroke
           ? {
               borderColor: hexToPdfRgb(item.stroke),
-              borderWidth: (item.strokeWidthMm ?? 0.2) * MM_TO_PT,
+              // drawSvgPath scales the stroke too. A second conversion merges the NFC waves.
+              borderWidth: item.strokeWidthMm ?? 0.2,
+              borderLineCap: LineCapStyle.Round,
             }
           : {}),
       });
@@ -259,7 +261,8 @@ async function drawLayoutOntoPdfPage(params: {
           ...(shape.stroke
             ? {
                 borderColor: hexToPdfRgb(shape.stroke),
-                borderWidth: (shape.strokeWidth ?? 1) * uniformScale * MM_TO_PT,
+                borderWidth: shape.strokeWidth ?? 1,
+                borderLineCap: LineCapStyle.Round,
               }
             : {}),
         });
@@ -270,11 +273,11 @@ async function drawLayoutOntoPdfPage(params: {
 
 /**
  * Saves pdf-lib document without object streams and patches the PDF header to
- * %PDF-1.4 so CorelDRAW X4/X5 (2008–2010) opens it natively without warnings.
+ * %PDF-1.4 for older workflows. Import should be verified in the target application.
  */
 async function finalizePdf14Bytes(pdfDoc: PDFDocument): Promise<Uint8Array> {
   pdfDoc.setProducer("scantap.review Prepress Engine");
-  pdfDoc.setCreator("scantap.review (PDF 1.4 CorelDRAW Safe)");
+  pdfDoc.setCreator("scantap.review (PDF 1.4)");
   const bytes = await pdfDoc.save({ useObjectStreams: false });
   const copy = new Uint8Array(bytes);
   // "%PDF-1.7" -> "%PDF-1.4" (index 7 is '7' -> '4' = ASCII 0x34)
@@ -351,8 +354,8 @@ export function computeImpositionGrid(
   const rotTotal = rotCols * rotRows;
 
   const rotated90Cw = rotTotal > normalTotal;
-  const cols = Math.max(1, rotated90Cw ? rotCols : normalCols);
-  const rows = Math.max(1, rotated90Cw ? rotRows : normalRows);
+  const cols = rotated90Cw ? rotCols : normalCols;
+  const rows = rotated90Cw ? rotRows : normalRows;
   const cellWidthMm = rotated90Cw ? plaquePageHeightMm : plaquePageWidthMm;
   const cellHeightMm = rotated90Cw ? plaquePageWidthMm : plaquePageHeightMm;
 
@@ -380,9 +383,8 @@ export async function buildImpositionPdfBytes(
   sheetPreset: SheetPreset,
   cellGapMm = 2
 ): Promise<Uint8Array> {
-  const safeItems =
-    items.length > 0 ? items : [{ url: "https://scantap.review", plaqueNumber: "01" }];
-  const sampleLayout = computePlaqueLayout(design, fonts, safeItems[0]);
+  if (!items.length) throw new Error("Выберите таблички для печати.");
+  const sampleLayout = computePlaqueLayout(design, fonts, items[0]);
 
   const grid = computeImpositionGrid(
     sampleLayout.pageWidthMm,
@@ -391,6 +393,8 @@ export async function buildImpositionPdfBytes(
     5,
     cellGapMm
   );
+
+  if (!grid.perSheet) throw new Error("Макет с вылетами не помещается на лист.");
 
   const gridWidthMm =
     grid.cols * grid.cellWidthMm + Math.max(0, grid.cols - 1) * grid.cellGapMm;
@@ -402,12 +406,12 @@ export async function buildImpositionPdfBytes(
   const pdfDoc = await PDFDocument.create();
   const pngCache = new Map<string, PDFImage>();
 
-  for (let i = 0; i < safeItems.length; i += grid.perSheet) {
+  for (let i = 0; i < items.length; i += grid.perSheet) {
     const page = pdfDoc.addPage([
       grid.sheetWidthMm * MM_TO_PT,
       grid.sheetHeightMm * MM_TO_PT,
     ]);
-    const chunk = safeItems.slice(i, i + grid.perSheet);
+    const chunk = items.slice(i, i + grid.perSheet);
 
     for (let slot = 0; slot < chunk.length; slot += 1) {
       const col = slot % grid.cols;

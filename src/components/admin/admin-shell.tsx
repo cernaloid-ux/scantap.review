@@ -58,15 +58,15 @@ export function AdminShell({
   ];
 
   return (
-    <div className="min-h-screen bg-void text-paper flex flex-col">
-      <header className="sticky top-0 z-30 bg-void/95 border-b border-dashed border-graphite">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div className="studio min-h-screen bg-dt-canvas text-paper flex flex-col">
+      <header className="sticky top-0 z-30 bg-void/95 border-b border-graphite">
+        <div className="max-w-[1248px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link href={basePath} className="hover:opacity-85 transition-opacity">
               <BrandLogo variant="dark" size="sm" />
             </Link>
 
-            <nav className="hidden sm:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.id;
@@ -74,9 +74,9 @@ export function AdminShell({
                   <Link
                     key={item.id}
                     href={item.href}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-[13px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors ${
                       active
-                        ? "bg-carbon text-paper border border-dashed border-graphite"
+                        ? "bg-carbon text-paper border border-graphite"
                         : "text-steel hover:text-paper"
                     }`}
                   >
@@ -84,7 +84,7 @@ export function AdminShell({
                       size={14}
                       className={active ? "text-periwinkle" : ""}
                     />
-                    <span>{item.label}</span>
+                    <span className="max-w-full break-words">{item.label}</span>
                   </Link>
                 );
               })}
@@ -111,7 +111,7 @@ export function AdminShell({
         </div>
 
         {/* Mobile sub-nav */}
-        <div className="sm:hidden flex border-t border-dashed border-graphite">
+        <div className="lg:hidden grid grid-cols-4 border-t border-graphite">
           {navItems.map((item, idx) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
@@ -119,19 +119,19 @@ export function AdminShell({
               <Link
                 key={item.id}
                 href={item.href}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium ${
-                  idx > 0 ? "border-l border-dashed border-graphite" : ""
+                className={`flex flex-col items-center justify-center gap-1 py-2 text-xs min-w-0 font-medium ${
+                  idx > 0 ? "border-l border-graphite" : ""
                 } ${active ? "bg-carbon text-paper" : "text-steel"}`}
               >
                 <Icon size={13} className={active ? "text-periwinkle" : ""} />
-                <span>{item.label}</span>
+                <span className="max-w-full break-words">{item.label}</span>
               </Link>
             );
           })}
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-8">
+      <main className="flex-1 max-w-[1248px] w-full mx-auto px-4 sm:px-6 py-8">
         {children}
       </main>
     </div>

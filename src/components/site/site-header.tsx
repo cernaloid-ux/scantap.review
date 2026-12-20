@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Drawer } from "./drawer";
 import React, { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useCart } from "@/components/cart/cart-context";
@@ -36,47 +37,22 @@ export function SiteHeader() {
   const isActive = (href: string) =>
     pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
-  // Lock background document scroll and allow Escape key dismissal while mobile drawer is open
   useEffect(() => {
-    if (!mobileOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMobileOpen(false);
-      }
+    const desktop = window.matchMedia("(min-width: 1280px)");
+    const reset = () => {
+      setMobileOpen(false);
+      setPlatformsOpen(false);
     };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [mobileOpen]);
+    desktop.addEventListener("change", reset);
+    return () => desktop.removeEventListener("change", reset);
+  }, []);
 
   return (
     <>
       <div className="sticky top-0 z-40">
-        {/* Compact Top Promo Strip (single tight line on mobile) */}
-        <div className="bg-[#1d3aff] text-white px-3 sm:px-4 py-1 sm:py-1.5 border-b border-[#313131]">
-          <div className="max-w-[1320px] mx-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-4 font-mono text-[10px] sm:text-[11px] tracking-[0.4px] uppercase leading-tight">
-            <span className="sm:hidden truncate">{t.nav.promoMobile}</span>
-            <span className="hidden sm:inline">{t.nav.promo}</span>
-            <Link
-              href="/catalog"
-              className="inline-flex items-center gap-1 rounded-[4px] bg-white/15 hover:bg-white/25 px-2 py-0.5 text-white whitespace-nowrap shrink-0 transition-colors"
-            >
-              <span className="sm:hidden">{t.nav.orderNow}</span>
-              <span className="hidden sm:inline">{t.nav.promoCta}</span>
-              <span>→</span>
-            </Link>
-          </div>
-        </div>
-
         {/* Main Nav Bar */}
         <header className="bg-[#0a0a0a]/95 backdrop-blur-md border-b border-[#1e1e1e]">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-4">
+          <div className="max-w-[1248px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
             {/* Brand Logo — vertically aligned on the exact same h-9 axis as nav pills */}
             <Link
               href="/"
@@ -93,8 +69,8 @@ export function SiteHeader() {
 
             {/* Desktop Navigation Pills */}
             <nav
-              aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0"
+              aria-label={t.cart.menu}
+              className="hidden xl:flex items-center gap-0.5 xl:gap-1 min-w-0"
             >
               <Link
                 href="/catalog"
@@ -108,11 +84,20 @@ export function SiteHeader() {
               {/* Platforms Dropdown */}
               <div
                 className="relative"
-                onMouseEnter={() => setPlatformsOpen(true)}
-                onMouseLeave={() => setPlatformsOpen(false)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget))
+                    setPlatformsOpen(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setPlatformsOpen(false);
+                    e.currentTarget.querySelector("button")?.focus();
+                  }
+                }}
               >
                 <button
                   type="button"
+                  aria-expanded={platformsOpen}
                   onClick={() => setPlatformsOpen((v) => !v)}
                   className={`dt-nav-pill cursor-pointer ${
                     isActive("/google-reviews") || isActive("/tripadvisor")
@@ -130,21 +115,21 @@ export function SiteHeader() {
                       <Link
                         href="/google-reviews"
                         onClick={() => setPlatformsOpen(false)}
-                        className="block rounded-[6px] px-3 py-2 text-[13px] font-medium text-white hover:bg-[#141414] transition-colors"
+                        className="block rounded-[8px] px-3 py-2 text-[13px] font-medium text-white hover:bg-[#141414] transition-colors"
                       >
                         <div>{t.nav.googleReviews}</div>
-                        <div className="font-mono text-[10px] text-[#a7a7a7]">
-                          6×6 см / Ø6 · Google Maps
+                        <div className="font-mono text-[12px] text-[#a7a7a7]">
+                          {t.common.square6x6} · {t.common.round6x6}
                         </div>
                       </Link>
                       <Link
                         href="/tripadvisor"
                         onClick={() => setPlatformsOpen(false)}
-                        className="block rounded-[6px] px-3 py-2 text-[13px] font-medium text-white hover:bg-[#141414] transition-colors"
+                        className="block rounded-[8px] px-3 py-2 text-[13px] font-medium text-white hover:bg-[#141414] transition-colors"
                       >
                         <div>{t.nav.tripadvisor}</div>
-                        <div className="font-mono text-[10px] text-[#a7a7a7]">
-                          6×6 см / Ø6 · HoReCa &amp; Hotels
+                        <div className="font-mono text-[12px] text-[#a7a7a7]">
+                          {t.common.square6x6} · {t.common.round6x6}
                         </div>
                       </Link>
                     </div>
@@ -169,16 +154,17 @@ export function SiteHeader() {
             <div className="flex items-center gap-2 shrink-0 h-9">
               {/* Language Switcher */}
               <div
-                className="hidden sm:inline-flex items-center h-9 rounded-[6px] border border-[#313131] bg-[#141414] p-0.5"
+                className="hidden sm:inline-flex items-center h-9 rounded-[8px] border border-[#313131] bg-[#141414] p-0.5"
                 role="group"
-                aria-label="Language switcher"
+                aria-label="RU / RO / EN"
               >
                 {SUPPORTED_LOCALES.map((code: Locale) => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={locale === code}
                     onClick={() => setLocale(code)}
-                    className={`px-2 py-1 rounded-[4px] font-mono text-[11px] uppercase cursor-pointer transition-colors ${
+                    className={`px-2 py-1 rounded-[4px] font-mono text-[12px] uppercase cursor-pointer transition-colors ${
                       locale === code
                         ? "bg-white text-[#0a0a0a] font-semibold"
                         : "text-[#a7a7a7] hover:text-white"
@@ -198,14 +184,14 @@ export function SiteHeader() {
               >
                 <ShoppingBag size={15} className="text-[#6798ff]" />
                 <span className="hidden xl:inline">{t.nav.cart}</span>
-                <span className="font-mono text-[11px] rounded-[4px] bg-[#1e1e1e] border border-[#313131] px-1.5 py-0.5 text-white">
+                <span className="font-mono text-[12px] rounded-[4px] bg-[#1e1e1e] border border-[#313131] px-1.5 py-0.5 text-white">
                   {summary.totalQuantity}
                 </span>
               </button>
 
               <Link
                 href="/catalog"
-                className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center justify-center h-9 rounded-[6px] bg-white hover:bg-[#e5e5e5] text-[#0a0a0a] text-[13px] font-semibold px-3.5 whitespace-nowrap transition-colors"
+                className="hidden sm:inline-flex items-center justify-center h-9 rounded-[8px] bg-white hover:bg-[#e5e5e5] text-[#0a0a0a] text-[13px] font-semibold px-3.5 whitespace-nowrap transition-colors"
               >
                 {t.nav.orderNow}
               </Link>
@@ -214,8 +200,8 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
-                className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-[8px] border border-[#313131] bg-[#141414] hover:border-[#6798ff] text-white cursor-pointer transition-colors"
-                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                className="xl:hidden inline-flex items-center justify-center w-9 h-9 rounded-[8px] border border-[#313131] bg-[#141414] hover:border-[#6798ff] text-white cursor-pointer transition-colors"
+                aria-label={mobileOpen ? t.cart.close : t.cart.menu}
                 aria-expanded={mobileOpen}
               >
                 {mobileOpen ? <X size={18} /> : <Menu size={18} />}
@@ -227,20 +213,7 @@ export function SiteHeader() {
 
       {/* Mobile Full-Screen Dimmed Drawer Navigation */}
       {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex justify-end"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile navigation"
-        >
-          {/* Dark blurred backdrop */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="flex-1 bg-black/80 backdrop-blur-sm cursor-pointer"
-            aria-label="Close mobile menu"
-          />
-
+        <Drawer label={t.cart.menu} close={() => setMobileOpen(false)}>
           <nav className="w-[86vw] max-w-[360px] h-full bg-[#0a0a0a] border-l border-[#1e1e1e] flex flex-col">
             {/* Drawer Header */}
             <div className="px-5 h-16 border-b border-[#1e1e1e] flex items-center justify-between gap-3 shrink-0">
@@ -256,21 +229,22 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 className="w-9 h-9 rounded-[8px] border border-[#313131] bg-[#141414] flex items-center justify-center text-[#a7a7a7] hover:text-white cursor-pointer"
-                aria-label="Close"
+                aria-label={t.cart.close}
               >
                 <X size={17} />
               </button>
             </div>
 
             {/* Language + Quick Contact Bar */}
-            <div className="px-5 py-3 bg-[#141414]/80 border-b border-[#1e1e1e] flex items-center justify-between gap-3 shrink-0">
-              <div className="inline-flex items-center rounded-[6px] border border-[#313131] bg-[#0a0a0a] p-0.5">
+            <div className="px-5 py-3 bg-[#141414]/80 border-b border-[#1e1e1e] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="inline-flex items-center rounded-[8px] border border-[#313131] bg-[#0a0a0a] p-0.5">
                 {SUPPORTED_LOCALES.map((code: Locale) => (
                   <button
                     key={code}
                     type="button"
+                    aria-pressed={locale === code}
                     onClick={() => setLocale(code)}
-                    className={`px-2.5 py-1 rounded-[4px] font-mono text-[11px] uppercase cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-[4px] font-mono text-[12px] uppercase cursor-pointer transition-colors ${
                       locale === code
                         ? "bg-white text-[#0a0a0a] font-semibold"
                         : "text-[#a7a7a7] hover:text-white"
@@ -293,7 +267,7 @@ export function SiteHeader() {
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
               {/* Primary Navigation */}
               <div className="space-y-1">
-                <div className="font-mono text-[10px] uppercase tracking-[0.7px] text-[#7c7c7c] px-2 pb-1">
+                <div className="font-mono text-[12px] uppercase tracking-[0.7px] text-[#a7a7a7] px-2 pb-1">
                   {t.footer.colPlatform}
                 </div>
                 {[
@@ -318,7 +292,7 @@ export function SiteHeader() {
                       <span>{link.label}</span>
                       <ChevronRight
                         size={15}
-                        className={active ? "text-[#6798ff]" : "text-[#7c7c7c]"}
+                        className={active ? "text-[#6798ff]" : "text-[#a7a7a7]"}
                       />
                     </Link>
                   );
@@ -327,7 +301,7 @@ export function SiteHeader() {
 
               {/* Company & Resources */}
               <div className="space-y-1 pt-3 border-t border-[#1e1e1e]">
-                <div className="font-mono text-[10px] uppercase tracking-[0.7px] text-[#7c7c7c] px-2 pb-1">
+                <div className="font-mono text-[12px] uppercase tracking-[0.7px] text-[#a7a7a7] px-2 pb-1">
                   {t.footer.colResources}
                 </div>
                 {[
@@ -352,7 +326,7 @@ export function SiteHeader() {
                       <span>{link.label}</span>
                       <ChevronRight
                         size={14}
-                        className={active ? "text-[#6798ff]" : "text-[#7c7c7c]"}
+                        className={active ? "text-[#6798ff]" : "text-[#a7a7a7]"}
                       />
                     </Link>
                   );
@@ -362,7 +336,7 @@ export function SiteHeader() {
 
             {/* Sticky Bottom Action Bar */}
             <div className="p-5 border-t border-[#1e1e1e] bg-[#141414] space-y-3 shrink-0">
-              <div className="font-mono text-[11px] text-[#a7a7a7]">
+              <div className="font-mono text-[12px] text-[#a7a7a7]">
                 {t.common.freeDeliveryShort}
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -386,7 +360,7 @@ export function SiteHeader() {
               </div>
             </div>
           </nav>
-        </div>
+        </Drawer>
       ) : null}
     </>
   );

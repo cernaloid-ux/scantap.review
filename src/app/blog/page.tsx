@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, BookOpen, Clock } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, BookOpen } from "lucide-react";
 import Link from "next/link";
 import React, { useMemo, useState } from "react";
 import { PublicShell } from "@/components/site/public-shell";
@@ -19,8 +20,7 @@ export default function BlogPage() {
   const filters: { id: "all" | ArticleCategory; label: string }[] = [
     {
       id: "all",
-      label:
-        locale === "ro" ? "Toate" : locale === "en" ? "All" : "Все статьи",
+      label: locale === "ro" ? "Toate" : locale === "en" ? "All" : "Все статьи",
     },
     {
       id: "google",
@@ -55,9 +55,6 @@ export default function BlogPage() {
     },
   ];
 
-  const minLabel =
-    locale === "ro" ? "min citire" : locale === "en" ? "min read" : "мин";
-
   return (
     <PublicShell>
       <section className="dt-blueprint-grid border-b border-[#1e1e1e] px-4 sm:px-6 py-16 sm:py-20">
@@ -65,21 +62,19 @@ export default function BlogPage() {
           <div className="max-w-[780px] mb-10">
             <div className="dt-eyebrow mb-4">
               <BookOpen size={13} className="text-[#6798ff]" />
-              <span>SCANTAP RESEARCH · {t.nav.blog}</span>
+              <span>SCANTAP · {t.nav.blog}</span>
             </div>
-            <h1 className="text-[36px] sm:text-[54px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
-              {locale === "ro"
-                ? "Ghiduri practice pentru creșterea recenziilor"
-                : locale === "en"
-                  ? "Guides & Field Notes on Local Review Growth"
-                  : "Блог и руководства по росту отзывов"}
+            <h1 className="text-[36px] sm:text-[56px] font-medium leading-[1.12] tracking-[-0.03em] text-white mb-4">
+              {
+                {
+                  ru: "Руководства ScanTap",
+                  ro: "Ghiduri ScanTap",
+                  en: "ScanTap guides",
+                }[locale]
+              }
             </h1>
             <p className="text-[16px] leading-[1.6] text-[#a7a7a7]">
-              {locale === "ro"
-                ? "Experiența reală a localurilor din Chișinău, teste de rășină 3D și tactici Google + TripAdvisor."
-                : locale === "en"
-                  ? "Practical insights on Google Maps ranking, TripAdvisor strategy, epoxy longevity, and table placement."
-                  : "Практические разборы по Google Картам, TripAdvisor, долговечности 3D-смолы и лучшим точкам установки в заведении."}
+              {t.footer.tagline}
             </p>
           </div>
 
@@ -111,7 +106,10 @@ export default function BlogPage() {
               >
                 <div>
                   <div className="relative aspect-video bg-black border-b border-[#1e1e1e] overflow-hidden">
-                    <img
+                    <Image
+                      unoptimized
+                      width={article.media.width}
+                      height={article.media.height}
                       src={article.media.src}
                       alt={article.title[locale]}
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -122,13 +120,8 @@ export default function BlogPage() {
                   </div>
 
                   <div className="p-5 space-y-2.5">
-                    <div className="flex items-center gap-3 font-mono text-[11px] text-[#7c7c7c]">
+                    <div className="flex items-center gap-3 font-mono text-[12px] text-[#a7a7a7]">
                       <span>{article.publishedAt}</span>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock size={11} />
-                        {article.readMinutes} {minLabel}
-                      </span>
                     </div>
                     <h2 className="text-[18px] font-medium leading-[1.35] text-white group-hover:text-[#6798ff] transition-colors">
                       {article.title[locale]}

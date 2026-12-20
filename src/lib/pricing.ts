@@ -12,16 +12,34 @@ export const PRICE_TIERS_MDL: PriceTier[] = [
   { minQty: 50, maxQty: null, priceMdl: 200 },
 ];
 
-export const BASE_UNIT_PRICE_MDL = 300;
+export const BASE_UNIT_PRICE_MDL = PRICE_TIERS_MDL[0].priceMdl;
+export const CUSTOM_FEE_MDL = 100;
 export const DELIVERY_FEE_MDL = 0;
 
-export function getTierPriceMdl(totalQuantity: number): number {
-  const qty = Math.max(1, Math.floor(totalQuantity));
-  if (qty >= 50) return 200;
-  if (qty >= 10) return 250;
-  if (qty >= 5) return 270;
-  if (qty >= 3) return 280;
-  return 300;
+interface ProductChoice {
+  skuId?: string;
+  platform?: string;
+  color?: string;
+}
+
+export function isCustomized(item: ProductChoice): boolean {
+  return (
+    item.platform === "custom" ||
+    item.color === "custom" ||
+    item.skuId === "custom-brand-sticker" ||
+    item.skuId?.startsWith("cfg-custom-") === true
+  );
+}
+
+export function getTierPriceMdl(
+  totalQuantity: number,
+  item: ProductChoice = {},
+): number {
+  const qty = Math.max(1, Math.floor(totalQuantity) || 1);
+  const tier = PRICE_TIERS_MDL.find(
+    (t) => t.maxQty === null || qty <= t.maxQty,
+  )!;
+  return tier.priceMdl + (isCustomized(item) ? CUSTOM_FEE_MDL : 0);
 }
 
 export interface NextTierProgress {
@@ -35,16 +53,6 @@ export interface NextTierProgress {
 export function getNextTierProgress(totalQuantity: number): NextTierProgress {
   const qty = Math.max(0, Math.floor(totalQuantity));
   const currentUnitPriceMdl = getTierPriceMdl(Math.max(1, qty));
-
-  if (qty >= 50) {
-    return {
-      currentUnitPriceMdl: 200,
-      nextTierMinQty: null,
-      nextTierPriceMdl: null,
-      missingQty: 0,
-      progressPercent: 100,
-    };
-  }
 
   const nextTier =
     PRICE_TIERS_MDL.find((t) => qty < t.minQty && t.minQty > 1) ?? null;
@@ -64,7 +72,7 @@ export function getNextTierProgress(totalQuantity: number): NextTierProgress {
   const span = Math.max(1, nextTier.minQty - prevMin);
   const progressPercent = Math.min(
     98,
-    Math.max(8, Math.round(((qty - prevMin) / span) * 100))
+    Math.max(8, Math.round(((qty - prevMin) / span) * 100)),
   );
 
   return {
@@ -76,37 +84,69 @@ export function getNextTierProgress(totalQuantity: number): NextTierProgress {
   };
 }
 
-export interface PricableCartLine {
+export interface PricableCartLine extends ProductChoice {
   quantity: number;
 }
 
-export function calculateCartSummary(items: PricableCartLine[]): {
-  totalQuantity: number;
-  unitPriceMdl: number;
-  subtotalMdl: number;
-  retailMdl: number;
-  savingsMdl: number;
-  deliveryMdl: number;
-  totalMdl: number;
-  nextTier: NextTierProgress;
-} {
-  const totalQuantity = items.reduce(
-    (acc, item) => acc + Math.max(0, Math.floor(item.quantity)),
-    0
+export function calculateCartSummary(
+  items: PricableCartLine[],
+  existingQuantity = 0,
+) {
+  const quantities = items.map((item) =>
+    Math.max(0, Math.floor(item.quantity)),
   );
-  const unitPriceMdl = getTierPriceMdl(Math.max(1, totalQuantity));
-  const subtotalMdl = totalQuantity * unitPriceMdl;
-  const retailMdl = totalQuantity * BASE_UNIT_PRICE_MDL;
-  const savingsMdl = Math.max(0, retailMdl - subtotalMdl);
+  const totalQuantity = quantities.reduce((sum, qty) => sum + qty, 0);
+  // In the catalog quote only the added items at the resulting cart tier.
+  const tierQuantity = existingQuantity + totalQuantity;
+  const nextTier = getNextTierProgress(tierQuantity);
+  const unitPrices = items.map((item) => getTierPriceMdl(tierQuantity, item));
+  const subtotalMdl = unitPrices.reduce(
+    (sum, price, i) => sum + price * quantities[i],
+    0,
+  );
+  const retailMdl = items.reduce(
+    (sum, item, i) => sum + getTierPriceMdl(1, item) * quantities[i],
+    0,
+  );
+
+  const hasCustom = items.some(isCustomized);
+  const hasStandard = items.some((item) => !isCustomized(item));
+  function prices(quantity: number) {
+    return [
+      ...(hasStandard
+        ? [{ kind: "standard" as const, price: getTierPriceMdl(quantity) }]
+        : []),
+      ...(hasCustom
+        ? [
+            {
+              kind: "custom" as const,
+              price: getTierPriceMdl(quantity, { platform: "custom" }),
+            },
+          ]
+        : []),
+    ];
+  }
 
   return {
     totalQuantity,
-    unitPriceMdl,
+    unitPrices,
+    unitPriceMdl: unitPrices[0] ?? BASE_UNIT_PRICE_MDL,
+    prices: prices(tierQuantity),
+    nextPrices: prices(nextTier.nextTierMinQty ?? tierQuantity),
     subtotalMdl,
     retailMdl,
-    savingsMdl,
+    savingsMdl: Math.max(0, retailMdl - subtotalMdl),
     deliveryMdl: DELIVERY_FEE_MDL,
-    totalMdl: subtotalMdl,
-    nextTier: getNextTierProgress(totalQuantity),
+    totalMdl: subtotalMdl + DELIVERY_FEE_MDL,
+    nextTier,
   };
+}
+
+export function formatUnitPrices(
+  prices: ReturnType<typeof calculateCartSummary>["prices"],
+  labels: { standard: string; custom: string },
+) {
+  return prices
+    .map(({ kind, price }) => labels[kind] + " " + price)
+    .join(" · ");
 }

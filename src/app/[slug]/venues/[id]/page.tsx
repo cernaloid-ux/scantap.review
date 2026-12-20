@@ -16,6 +16,7 @@ import { mergePlaqueDesign } from "@/types/plaque";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
 

@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { plaques } from "@/db/schema";
@@ -46,7 +46,12 @@ export async function PATCH(
 
     const patch: Partial<typeof plaques.$inferInsert> = {};
 
-    if (typeof body.code === "string") {
+    if (existing.batchId && (body.code !== undefined ||
+        (body.targetUrlOverride !== null && typeof body.targetUrlOverride !== "string"))) {
+      return NextResponse.json({ error: "Укажите адрес. Код партии неизменяем." }, { status: 400 });
+    }
+
+    if (existing.venueId && typeof body.code === "string") {
       const codeResult = validatePlaqueCode(body.code);
       if (!codeResult.ok) {
         return NextResponse.json({ error: codeResult.error }, { status: 400 });
@@ -71,10 +76,14 @@ export async function PATCH(
       patch.code = codeResult.value;
     }
 
-    if (body.targetUrlOverride === null || body.targetUrlOverride === "") {
+    if (body.targetUrlOverride === null || (!existing.batchId && body.targetUrlOverride === "")) {
       patch.targetUrlOverride = null;
     } else if (typeof body.targetUrlOverride === "string") {
-      const urlResult = validateTargetUrl(body.targetUrlOverride);
+      const target = body.targetUrlOverride.trim();
+      if (existing.batchId && (!/^https?:\/\/[^/\s\\]/i.test(target) || /[\s\\]/.test(target))) {
+        return NextResponse.json({ error: "Введите полный адрес с http:// или https:// без пробелов." }, { status: 400 });
+      }
+      const urlResult = validateTargetUrl(target);
       if (!urlResult.ok) {
         return NextResponse.json({ error: urlResult.error }, { status: 400 });
       }
@@ -113,7 +122,7 @@ export async function DELETE(
     const db = getDb();
     const deleted = await db
       .delete(plaques)
-      .where(eq(plaques.id, id))
+      .where(and(eq(plaques.id, id), isNull(plaques.batchId)))
       .returning({ id: plaques.id });
 
     if (deleted.length === 0) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 import { PublicShell } from "@/components/site/public-shell";
@@ -15,8 +16,6 @@ export function ArticleReader({
   related: BlogArticle[];
 }) {
   const { locale, t } = useI18n();
-  const minLabel =
-    locale === "ro" ? "min citire" : locale === "en" ? "min read" : "мин";
 
   return (
     <PublicShell>
@@ -35,12 +34,8 @@ export function ArticleReader({
               <span className="dt-tag text-[#6798ff]">
                 {article.categoryLabel[locale]}
               </span>
-              <span className="font-mono text-[12px] text-[#7c7c7c]">
+              <span className="font-mono text-[12px] text-[#a7a7a7]">
                 {article.publishedAt}
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[12px] text-[#7c7c7c]">
-                <Clock size={12} />
-                {article.readMinutes} {minLabel}
               </span>
             </div>
 
@@ -54,7 +49,10 @@ export function ArticleReader({
           </header>
 
           <div className="dt-card overflow-hidden">
-            <img
+            <Image
+              unoptimized
+              width={article.media.width}
+              height={article.media.height}
               src={article.media.src}
               alt={article.title[locale]}
               className="w-full aspect-video object-cover bg-black"
@@ -70,7 +68,7 @@ export function ArticleReader({
           {/* CTA Card */}
           <div className="dt-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#313131]">
             <div>
-              <div className="font-mono text-[11px] uppercase text-[#6798ff] mb-1">
+              <div className="font-mono text-[12px] uppercase text-[#6798ff] mb-1">
                 60 × 60 MM · NFC + QR
               </div>
               <div className="text-[20px] font-medium text-white">
@@ -107,7 +105,7 @@ export function ArticleReader({
                     href={`/blog/${item.slug}`}
                     className="dt-card p-4 hover:border-[#6798ff] transition-colors space-y-2"
                   >
-                    <div className="font-mono text-[10px] text-[#6798ff]">
+                    <div className="font-mono text-[12px] text-[#6798ff]">
                       {item.categoryLabel[locale]}
                     </div>
                     <div className="text-[15px] font-medium text-white">

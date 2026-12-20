@@ -52,62 +52,25 @@ export interface CommonDictionary {
 
 export interface HomeDictionary {
   eyebrow: string;
-  headlinePart1: string;
-  headlinePart2: string;
-  headlinePart3: string;
-  headlinePart4: string;
-  subheadline: string;
+  headline: string;
+  subtitle: string;
   primaryCta: string;
   secondaryCta: string;
-  previewTabs: {
-    google: string;
-    tripadvisor: string;
-    analytics: string;
-  };
-  simulateTapBtn: string;
-  simulatedBannerTitle: string;
-  simulatedBannerSub: string;
-  simulatedRedirect: string;
-  trustLabel: string;
-  trustRating: string;
-  funnelEyebrow: string;
-  funnelTitle: string;
-  funnelFeatures: {
-    id: string;
-    title: string;
-    description: string;
-    tag: string;
-  }[];
-  orbitalEyebrow: string;
-  orbitalTitlePart1: string;
-  orbitalTitlePart2: string;
-  orbitalSub: string;
-  orbitalTags: string[];
-  sphereEyebrow: string;
-  sphereTitle: string;
-  sphereSteps: {
-    num: string;
-    title: string;
-    description: string;
-    metricLabel: string;
-    metricValue: string;
-  }[];
+  rotate: string;
+  demo: string;
+  steps: string;
+  place: string;
+  placeBody: string;
+  tap: string;
+  tapBody: string;
+  link: string;
+  linkBody: string;
   casesEyebrow: string;
   casesTitle: string;
   casesCta: string;
-  bentoEyebrow: string;
-  bentoQuote: string;
-  bentoAuthor: string;
-  bentoRole: string;
-  bentoMetrics: {
-    value: string;
-    label: string;
-    caption: string;
-  }[];
   tierEyebrow: string;
   tierTitle: string;
   tierSub: string;
-  tierCta: string;
 }
 
 export interface CatalogDictionary {
@@ -132,6 +95,18 @@ export interface CatalogDictionary {
 }
 
 export interface CartDictionary {
+  loading: string;
+  decrease: string;
+  increase: string;
+  standard: string;
+  custom: string;
+  close: string;
+  menu: string;
+  inBasket: string;
+  failed: string;
+  retry: string;
+  call: string;
+
   drawerTitle: string;
   emptyTitle: string;
   emptySub: string;

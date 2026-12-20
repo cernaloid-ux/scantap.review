@@ -1,3 +1,4 @@
+import { currentLocale } from "@/i18n/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import React from "react";
@@ -16,9 +17,10 @@ export async function generateMetadata(props: {
   if (!found) {
     return { title: "Статья не найдена" };
   }
+  const locale = await currentLocale();
   return {
-    title: found.title.ru,
-    description: found.excerpt.ru,
+    title: found.title[locale],
+    description: found.excerpt[locale],
   };
 }
 

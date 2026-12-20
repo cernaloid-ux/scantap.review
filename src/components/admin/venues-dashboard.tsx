@@ -235,23 +235,25 @@ export function VenuesDashboard({
   return (
     <div className="space-y-8">
       {/* Header + CTA */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-dashed border-graphite">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-graphite">
         <div>
           <span className="index-eyebrow mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-periwinkle inline-block" />
-            DYNAMIC ROUTING CONTROL
+            ScanTap Studio
           </span>
           <h1 className="index-heading text-paper">Заведения и таблички</h1>
           <p className="text-[14px] text-steel mt-1">
-            Управляйте точками, меняйте целевые ссылки мгновенно и готовьте
-            партии макетов для CorelDRAW.
+            Здесь можно менять ссылки заведений или создавать партии без привязки к заведению.
           </p>
         </div>
 
+        <Link href={`${adminBasePath}/editor`} className="dt-btn-primary shrink-0">
+          <Plus size={14} /> Создать партию
+        </Link>
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="index-pill-btn shrink-0"
+          className="index-pill-btn-muted shrink-0"
         >
           {showCreate ? <X size={14} /> : <Plus size={14} />}
           <span>{showCreate ? "Закрыть форму" : "Новое заведение"}</span>
@@ -270,10 +272,10 @@ export function VenuesDashboard({
             key={stat.label}
             className="bg-carbon index-dashed-void p-4 sm:p-5"
           >
-            <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-steel mb-2">
+            <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-steel mb-2">
               {stat.label}
             </div>
-            <div className="text-[28px] font-black tracking-[-0.02em] text-paper tabular-nums leading-none">
+            <div className="text-[28px] font-medium tracking-[-0.02em] text-paper tabular-nums leading-none">
               {stat.value}
             </div>
           </div>
@@ -286,15 +288,15 @@ export function VenuesDashboard({
           onSubmit={handleCreateVenue}
           className="bg-carbon index-dashed-void p-5 sm:p-7 space-y-5"
         >
-          <div className="flex items-center justify-between border-b border-dashed border-void pb-3">
-            <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-periwinkle">
+          <div className="flex items-center justify-between border-b border-void pb-3">
+            <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-periwinkle">
               СОЗДАНИЕ ЗАВЕДЕНИЯ И ПАРТИИ QR/NFC
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+              <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
                 Название заведения
               </label>
               <input
@@ -303,12 +305,12 @@ export function VenuesDashboard({
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 placeholder="Например: Domino's Pizza"
-                className="w-full bg-void border border-dashed border-graphite px-3.5 py-2.5 text-[14px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                className="w-full bg-void border border-graphite px-3.5 py-2.5 text-[14px] text-paper placeholder:text-steel outline-none focus:border-paper"
               />
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+              <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
                 URL-слаг ({publicBaseUrl}/{slug || "slug"})
               </label>
               <input
@@ -320,13 +322,13 @@ export function VenuesDashboard({
                   setSlug(e.target.value.toLowerCase());
                 }}
                 placeholder="dominos-pizza"
-                className="w-full bg-void border border-dashed border-graphite px-3.5 py-2.5 font-mono text-[13px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                className="w-full bg-void border border-graphite px-3.5 py-2.5 font-mono text-[13px] text-paper placeholder:text-steel outline-none focus:border-paper"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+            <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
               Целевая ссылка переадресации (Google Reviews, Яндекс Карты, 2GIS или сайт)
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -336,7 +338,7 @@ export function VenuesDashboard({
                 value={targetUrl}
                 onChange={(e) => setTargetUrl(e.target.value)}
                 placeholder="https://g.page/r/..."
-                className="flex-1 bg-void border border-dashed border-graphite px-3.5 py-2.5 text-[14px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                className="flex-1 bg-void border border-graphite px-3.5 py-2.5 text-[14px] text-paper placeholder:text-steel outline-none focus:border-paper"
               />
               <button
                 type="button"
@@ -349,7 +351,7 @@ export function VenuesDashboard({
               </button>
             </div>
             {urlCheckResult ? (
-              <div className="mt-2 font-mono text-[11px] text-periwinkle">
+              <div className="mt-2 font-mono text-[12px] text-periwinkle">
                 {urlCheckResult.message}
               </div>
             ) : null}
@@ -357,14 +359,14 @@ export function VenuesDashboard({
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-1">
             <div className="lg:col-span-2">
-              <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+              <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
                 Режим генерации табличек
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setPlaqueMode("unique")}
-                  className={`p-3 border border-dashed text-left cursor-pointer ${
+                  className={`p-3 border text-left cursor-pointer ${
                     plaqueMode === "unique"
                       ? "border-paper bg-void"
                       : "border-graphite bg-void/40 hover:border-steel"
@@ -373,14 +375,14 @@ export function VenuesDashboard({
                   <div className="text-[13px] font-medium text-paper">
                     Уникальные коды (трекинг)
                   </div>
-                  <div className="font-mono text-[11px] text-steel mt-0.5">
+                  <div className="font-mono text-[12px] text-steel mt-0.5">
                     /{slug || "slug"}/{prefix ? `${prefix}1` : "01"}, /{prefix ? `${prefix}2` : "02"} … /{prefix ? `${prefix}${quantity}` : String(quantity).padStart(2, "0")}
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPlaqueMode("shared")}
-                  className={`p-3 border border-dashed text-left cursor-pointer ${
+                  className={`p-3 border text-left cursor-pointer ${
                     plaqueMode === "shared"
                       ? "border-paper bg-void"
                       : "border-graphite bg-void/40 hover:border-steel"
@@ -389,7 +391,7 @@ export function VenuesDashboard({
                   <div className="text-[13px] font-medium text-paper">
                     Одинаковые (1 общий URL)
                   </div>
-                  <div className="font-mono text-[11px] text-steel mt-0.5">
+                  <div className="font-mono text-[12px] text-steel mt-0.5">
                     Все {quantity} шт. → /{slug || "slug"}
                   </div>
                 </button>
@@ -397,7 +399,7 @@ export function VenuesDashboard({
             </div>
 
             <div>
-              <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+              <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
                 Количество табличек (1–100)
               </label>
               <div className="flex items-center gap-2">
@@ -411,7 +413,7 @@ export function VenuesDashboard({
                       Math.max(1, Math.min(100, Number(e.target.value) || 1))
                     )
                   }
-                  className="w-24 bg-void border border-dashed border-graphite px-3 py-2.5 font-mono text-[14px] text-paper outline-none focus:border-paper"
+                  className="w-24 bg-void border border-graphite px-3 py-2.5 font-mono text-[14px] text-paper outline-none focus:border-paper"
                 />
                 <div className="flex gap-1">
                   {[1, 5, 10, 20, 50].map((preset) => (
@@ -419,7 +421,7 @@ export function VenuesDashboard({
                       key={preset}
                       type="button"
                       onClick={() => setQuantity(preset)}
-                      className={`px-2 py-2 border border-dashed font-mono text-[11px] cursor-pointer ${
+                      className={`px-2 py-2 border font-mono text-[12px] cursor-pointer ${
                         quantity === preset
                           ? "border-paper text-paper bg-void"
                           : "border-graphite text-steel hover:text-paper"
@@ -437,7 +439,7 @@ export function VenuesDashboard({
                     value={prefix}
                     onChange={(e) => setPrefix(e.target.value.toLowerCase())}
                     placeholder="Префикс кодов (пусто → 01, 02; напр. t → t1, t2)"
-                    className="w-full bg-void border border-dashed border-graphite px-3 py-2 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
+                    className="w-full bg-void border border-graphite px-3 py-2 font-mono text-[12px] text-paper placeholder:text-steel outline-none focus:border-paper"
                   />
                 </div>
               ) : null}
@@ -445,7 +447,7 @@ export function VenuesDashboard({
           </div>
 
           <div>
-            <label className="block font-mono text-[10px] uppercase text-ash mb-1.5">
+            <label className="block font-mono text-[12px] uppercase text-ash mb-1.5">
               Стартовый стиль таблички
             </label>
             <div className="flex flex-wrap gap-2">
@@ -460,7 +462,7 @@ export function VenuesDashboard({
                   key={theme.id}
                   type="button"
                   onClick={() => setThemePreset(theme.id)}
-                  className={`px-3.5 py-2 border border-dashed text-[12px] cursor-pointer ${
+                  className={`px-3.5 py-2 border text-[12px] cursor-pointer ${
                     themePreset === theme.id
                       ? "border-paper bg-void text-paper"
                       : "border-graphite bg-void/40 text-steel"
@@ -473,7 +475,7 @@ export function VenuesDashboard({
           </div>
 
           {createError ? (
-            <div className="border border-dashed border-paper/60 bg-void px-3.5 py-2.5 font-mono text-[12px] text-paper">
+            <div className="border border-paper/60 bg-void px-3.5 py-2.5 font-mono text-[12px] text-paper">
               {createError}
             </div>
           ) : null}
@@ -508,7 +510,7 @@ export function VenuesDashboard({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Поиск по названию, slug или URL..."
-            className="w-full bg-carbon border border-dashed border-graphite focus:border-paper outline-none pl-10 pr-4 py-2.5 text-[13px] text-paper placeholder:text-steel"
+            className="w-full bg-carbon border border-graphite focus:border-paper outline-none pl-10 pr-4 py-2.5 text-[13px] text-paper placeholder:text-steel"
           />
         </div>
 
@@ -524,7 +526,7 @@ export function VenuesDashboard({
               key={f.id}
               type="button"
               onClick={() => setStatusFilter(f.id)}
-              className={`px-3.5 py-2 border border-dashed font-mono text-[11px] uppercase cursor-pointer ${
+              className={`px-3.5 py-2 border font-mono text-[12px] uppercase cursor-pointer ${
                 statusFilter === f.id
                   ? "border-paper bg-carbon text-paper"
                   : "border-graphite text-steel hover:text-paper"
@@ -576,7 +578,7 @@ export function VenuesDashboard({
                     <button
                       type="button"
                       onClick={() => handleToggleActive(venue)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-mono text-[10px] uppercase cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-mono text-[12px] uppercase cursor-pointer ${
                         venue.isActive
                           ? "border-paper/60 text-paper"
                           : "border-graphite text-steel"
@@ -600,7 +602,7 @@ export function VenuesDashboard({
                       )}
                     </button>
 
-                    <span className="font-mono text-[10px] uppercase text-steel border border-dashed border-graphite px-2 py-0.5">
+                    <span className="font-mono text-[12px] uppercase text-steel border border-graphite px-2 py-0.5">
                       {venue.plaqueCount} шт ·{" "}
                       {venue.plaqueMode === "unique" ? "Уникальные" : "1 общий URL"}
                     </span>
@@ -635,9 +637,9 @@ export function VenuesDashboard({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-dashed border-void">
+                <div className="flex items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-void">
                   <div className="text-left lg:text-right">
-                    <div className="font-mono text-[10px] uppercase text-steel">
+                    <div className="font-mono text-[12px] uppercase text-steel">
                       СКАНИРОВАНИЙ
                     </div>
                     <div className="text-[20px] font-bold text-paper tabular-nums leading-tight">
@@ -655,7 +657,7 @@ export function VenuesDashboard({
                     <button
                       type="button"
                       onClick={() => handleDeleteVenue(venue)}
-                      className="p-2 border border-dashed border-graphite text-steel hover:text-paper hover:border-paper cursor-pointer"
+                      className="p-2 border border-graphite text-steel hover:text-paper hover:border-paper cursor-pointer"
                       title="Удалить заведение"
                     >
                       <Trash2 size={14} />

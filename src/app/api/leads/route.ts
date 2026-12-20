@@ -8,25 +8,19 @@ import {
   verifySameOriginRequest,
 } from "@/lib/auth";
 import { sendOrderNotificationToTelegram } from "@/lib/notifications/telegram";
+import { MIX_SKU, mixParts } from "@/lib/catalog";
 import { calculateCartSummary } from "@/lib/pricing";
 
 const PLATFORMS = new Set(["google", "tripadvisor", "custom"]);
 const SHAPES = new Set(["square", "round"]);
 const COLORS = new Set(["black", "white", "custom"]);
 
-function sanitizeCartItems(raw: unknown): OrderLeadCartItem[] | null {
+function sanitizeCartItems(raw: unknown) {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 25) {
     return null;
   }
 
-  const parsed: {
-    skuId?: string;
-    platform: "google" | "tripadvisor" | "custom";
-    shape: "square" | "round";
-    color: "black" | "white" | "custom";
-    title: string;
-    quantity: number;
-  }[] = [];
+  const parsed: Omit<OrderLeadCartItem, "unitPriceMdl">[] = [];
 
   for (const row of raw) {
     if (!row || typeof row !== "object") return null;
@@ -50,6 +44,12 @@ function sanitizeCartItems(raw: unknown): OrderLeadCartItem[] | null {
       return null;
     }
 
+    if (r.skuId === MIX_SKU) {
+      for (const part of mixParts(quantity)) {
+        parsed.push({skuId:part.skuId, platform:part.platform, shape:part.shape, color:part.color, quantity:part.quantity, title: part.title.ru});
+      }
+      continue;
+    }
     parsed.push({
       skuId: typeof r.skuId === "string" ? r.skuId.slice(0, 64) : undefined,
       platform,
@@ -60,11 +60,7 @@ function sanitizeCartItems(raw: unknown): OrderLeadCartItem[] | null {
     });
   }
 
-  const summary = calculateCartSummary(parsed);
-  return parsed.map((item) => ({
-    ...item,
-    unitPriceMdl: summary.unitPriceMdl,
-  }));
+  return parsed;
 }
 
 export async function POST(request: Request) {
@@ -125,7 +121,12 @@ export async function POST(request: Request) {
     const comment =
       typeof body.comment === "string" ? body.comment.trim().slice(0, 1000) : "";
 
-    const cartItems = body.items ? sanitizeCartItems(body.items) : null;
+    const parsed = body.items ? sanitizeCartItems(body.items) : null;
+    const summary = parsed ? calculateCartSummary(parsed) : null;
+    const cartItems = parsed && summary ? parsed.map((item, index) => ({
+      ...item,
+      unitPriceMdl: summary.unitPrices[index],
+    })) : null;
     if (body.items && !cartItems) {
       return NextResponse.json(
         { error: "Некорректный состав корзины." },
@@ -162,7 +163,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const summary = cartItems ? calculateCartSummary(cartItems) : null;
     const quantity = summary
       ? String(summary.totalQuantity)
       : typeof body.quantity === "string" && body.quantity.trim().length > 0

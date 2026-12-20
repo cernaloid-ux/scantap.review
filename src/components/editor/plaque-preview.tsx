@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import type { PrepressFontSet } from "@/lib/prepress/fonts";
 import { computePlaqueLayout } from "@/lib/prepress/layout";
 import type { PlaqueDesignConfig } from "@/types/plaque";
 
+type MoveKey = "logoMm" | "headlineMm" | "subtitleMm" | "qrMm";
+
 interface PlaquePreviewProps {
+  onMove?: (key: MoveKey, x: number, y: number) => void;
   design: PlaqueDesignConfig;
   fonts: PrepressFontSet | null;
   url: string;
@@ -23,6 +26,7 @@ const RULER_BAR_PX = 20;
 
 export function PlaquePreview({
   design,
+  onMove,
   fonts,
   url,
   plaqueNumber,
@@ -34,6 +38,7 @@ export function PlaquePreview({
   compact = false,
   fullscreen = false,
 }: PlaquePreviewProps) {
+  const drag = useRef<{ key: MoveKey; x: number; y: number; pointer: number } | null>(null);
   const layout = useMemo(() => {
     if (!fonts) return null;
     return computePlaqueLayout(design, fonts, {
@@ -48,7 +53,7 @@ export function PlaquePreview({
   if (!fonts || !layout) {
     return (
       <div className="w-full h-full min-h-[200px] flex items-center justify-center font-mono text-[11px] text-steel uppercase tracking-[0.04em]">
-        LOADING VECTOR FONTS...
+        ЗАГРУЖАЕМ ШРИФТЫ…
       </div>
     );
   }
@@ -63,6 +68,32 @@ export function PlaquePreview({
     : fullscreen
       ? 560
       : Math.round(500 * zoom);
+
+  function draggable(key?: MoveKey) {
+    if (!key || !onMove) return {};
+    return {
+      style: { cursor: "move", touchAction: "none" },
+      pointerEvents: "bounding-box",
+      onPointerDown(event: React.PointerEvent<SVGElement>) {
+        const svg = event.currentTarget.ownerSVGElement!;
+        const matrix = svg.getScreenCTM()!;
+        svg.setPointerCapture(event.pointerId);
+        drag.current = {
+          key, pointer: event.pointerId,
+          x: event.clientX / matrix.a - (design.elementOffsetsX?.[key] ?? 0),
+          y: event.clientY / matrix.d - design.elementOffsetsY[key],
+        };
+      },
+    };
+  }
+
+  function move(event: React.PointerEvent<SVGSVGElement>) {
+    const start = drag.current;
+    if (!start || start.pointer !== event.pointerId || !onMove) return;
+    const matrix = event.currentTarget.getScreenCTM()!;
+    const snap = (n: number) => Math.max(-20, Math.min(20, Math.round(n * 2) / 2));
+    onMove(start.key, snap(event.clientX / matrix.a - start.x), snap(event.clientY / matrix.d - start.y));
+  }
 
   const aspect = layout.pageWidthMm / layout.pageHeightMm;
   let renderW = maxDisplayWidth;
@@ -183,6 +214,8 @@ export function PlaquePreview({
           }}
         >
           <svg
+            onPointerMove={move}
+            onLostPointerCapture={() => { drag.current = null; }}
             width="100%"
             height="100%"
             viewBox={`0 0 ${layout.pageWidthMm} ${layout.pageHeightMm}`}
@@ -194,6 +227,7 @@ export function PlaquePreview({
                 return (
                   <path
                     key={`p-${idx}`}
+                    {...draggable(item.id === "QRQuietZone" ? "qrMm" : item.moveKey)}
                     d={item.d}
                     fill={item.fill ?? "none"}
                     stroke={item.stroke}
@@ -207,6 +241,7 @@ export function PlaquePreview({
                 return (
                   <path
                     key={`qr-${idx}`}
+                    {...draggable("qrMm")}
                     d={item.svgPathD}
                     fill={item.fill}
                   />
@@ -216,6 +251,7 @@ export function PlaquePreview({
                 return (
                   <image
                     key={`png-${idx}`}
+                    {...draggable("logoMm")}
                     x={item.xMm}
                     y={item.yMm}
                     width={item.widthMm}
@@ -243,6 +279,7 @@ export function PlaquePreview({
                   return (
                     <g
                       key={`svg-${idx}`}
+                      {...draggable("logoMm")}
                       transform={`translate(${tx}, ${ty}) scale(${uniform})`}
                     >
                       {item.parsed.shapes.map((s, sIdx) => (
@@ -301,22 +338,22 @@ export function PlaquePreview({
       </div>
 
       {!compact ? (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-3 font-mono text-[10px] uppercase tracking-[0.04em] text-steel">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3 font-mono text-[12px] uppercase tracking-[0.04em] text-steel">
           <span>
-            TRIM: {design.widthMm} × {design.heightMm} MM
+            После реза · {design.widthMm} × {design.heightMm} MM
           </span>
           {showPrintOverlay ? (
             <>
               <span>·</span>
               <span>
-                PAGE (+BLEED): {layout.pageWidthMm} × {layout.pageHeightMm} MM
+                С вылетами · {layout.pageWidthMm} × {layout.pageHeightMm} MM
               </span>
             </>
           ) : null}
           {showPrintOverlay && design.showCutContour ? (
             <>
               <span>·</span>
-              <span className="text-periwinkle">CUTCONTOUR ON</span>
+              <span className="text-periwinkle">Контур реза включён</span>
             </>
           ) : null}
         </div>

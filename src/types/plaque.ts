@@ -86,6 +86,7 @@ export interface PlaqueDesignConfig {
   alignment: PlaqueAlignment;
   elementAlignments: PlaqueElementAlignments;
   elementOffsetsY: PlaqueElementOffsetsY;
+  elementOffsetsX?: Partial<PlaqueElementOffsetsY>;
   paddingTopMm: number;
   paddingBottomMm: number;
   blockGapMm: number;

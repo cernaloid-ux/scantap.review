@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { enDictionary } from "./dictionaries/en";
 import { roDictionary } from "./dictionaries/ro";
 import { ruDictionary } from "./dictionaries/ru";
@@ -36,16 +43,21 @@ export function I18nProvider({
   initialLocale?: Locale;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
-  function setLocale(next: Locale) {
-    if (!SUPPORTED_LOCALES.includes(next)) return;
-    setLocaleState(next);
-    if (typeof document !== "undefined") {
-      document.cookie = `st_lang=${next}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-      document.documentElement.lang = next;
-    }
-  }
+  const setLocale = useCallback(
+    (next: Locale) => {
+      if (!SUPPORTED_LOCALES.includes(next)) return;
+      setLocaleState(next);
+      if (typeof document !== "undefined") {
+        document.cookie = `st_lang=${next}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+        document.documentElement.lang = next;
+        router.refresh();
+      }
+    },
+    [router],
+  );
 
   const value = useMemo<I18nContextValue>(
     () => ({
@@ -53,7 +65,7 @@ export function I18nProvider({
       t: DICTIONARIES[locale] ?? ruDictionary,
       setLocale,
     }),
-    [locale]
+    [locale, setLocale],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

@@ -20,7 +20,7 @@ export interface TelegramDispatchResult {
   error?: string;
 }
 
-function formatOrderMessage(order: TelegramOrderNotificationPayload): string {
+export function formatOrderMessage(order: TelegramOrderNotificationPayload): string {
   const lines = [
     `Новый заказ scantap.review (#${order.orderId.slice(0, 8)})`,
     `Заведение: ${order.venueName}`,
@@ -30,7 +30,7 @@ function formatOrderMessage(order: TelegramOrderNotificationPayload): string {
 
   if (order.city || order.address) {
     lines.push(
-      `Доставка (Бесплатно MD): ${[order.city, order.address]
+      `Доставка: ${[order.city, order.address]
         .filter(Boolean)
         .join(", ")}`
     );
@@ -40,7 +40,7 @@ function formatOrderMessage(order: TelegramOrderNotificationPayload): string {
     lines.push("Состав заказа:");
     for (const item of order.items) {
       lines.push(
-        `• ${item.title} (${item.shape === "round" ? "Ø6 см круг" : "6×6 см квадрат"}, ${item.color}) × ${item.quantity} шт. @ ${item.unitPriceMdl} лей`
+        `• ${item.title} (${item.platform}, ${item.shape === "round" ? "Ø6 см круг" : "6×6 см квадрат"}, ${item.color}) × ${item.quantity} шт. @ ${item.unitPriceMdl} лей`
       );
     }
   } else {

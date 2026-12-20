@@ -1,132 +1,60 @@
-"use client";
-
-import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import React from "react";
-import { CASE_STUDIES, type CaseStudyItem } from "@/data/cases";
+import { ArrowRight } from "lucide-react";
+import { CASE_STUDIES } from "@/data/cases";
 import { useI18n } from "@/i18n/provider";
 
-const PIXEL_CELLS = Array.from({ length: 40 }, (_, idx) => ({
-  idx,
-  isBlue: (idx * 7 + Math.floor(idx / 8) * 3) % 5 !== 0,
-  delayMs: ((idx % 8) + Math.floor(idx / 8)) * 18,
-}));
-
-export function CasePixelCard({ item }: { item: CaseStudyItem }) {
-  const { locale } = useI18n();
-
+export function CasesPixelSection({ page = false }: { page?: boolean }) {
+  const { locale, t } = useI18n();
+  const Title = page ? "h1" : "h2";
   return (
-    <Link
-      href="/cases"
-      className="group relative block dt-card overflow-hidden cursor-pointer"
+    <section
+      className={page ? "dt-blueprint-grid" : "border-y border-dt-elevated"}
     >
-      <div className="relative aspect-[16/10] bg-black overflow-hidden">
-        <img
-          src={item.media.src}
-          alt={item.venueName}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(10,10,10,0.08) 0%, rgba(10,10,10,0.72) 100%)",
-          }}
-        />
-
-        {/* Dovetail Signature Blue-Black Pixel Matrix Reveal on Hover */}
-        <div
-          className="absolute inset-0 grid grid-cols-8 grid-rows-5 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-          aria-hidden="true"
-        >
-          {PIXEL_CELLS.map((cell) => (
-            <div
-              key={cell.idx}
-              className="transition-opacity duration-300 opacity-0 group-hover:opacity-90"
-              style={{
-                backgroundColor: cell.isBlue
-                  ? cell.idx % 3 === 0
-                    ? "#6798ff"
-                    : "#1d3aff"
-                  : "#000000",
-                transitionDelay: `${cell.delayMs}ms`,
-              }}
-            />
+      <div className="dt-wrap py-12 sm:py-20">
+        <div className="dt-eyebrow mb-6">{t.home.casesEyebrow}</div>
+        <Title className="dt-heading max-w-2xl mb-8">{t.home.casesTitle}</Title>
+        <div className="grid md:grid-cols-3 gap-6">
+          {CASE_STUDIES.map(({ title, description, media, href }) => (
+            <article
+              className="dt-card overflow-hidden flex flex-col"
+              key={href}
+            >
+              <Image
+                unoptimized
+                loading="lazy"
+                src={media.src}
+                alt=""
+                width={media.width}
+                height={media.height}
+                className="aspect-video w-full object-cover"
+              />
+              <div className="p-6 flex flex-col flex-1">
+                <h3 className="text-xl font-medium tracking-tight">
+                  {title[locale]}
+                </h3>
+                <p className="text-dt-ash text-sm leading-relaxed mt-2 mb-6 grow">
+                  {description[locale]}
+                </p>
+                <Link className="dt-link" href={href}>
+                  {href === "/google-reviews"
+                    ? t.nav.googleReviews
+                    : href === "/tripadvisor"
+                      ? t.nav.tripadvisor
+                      : t.nav.howItWorks}
+                  <ArrowRight size={16} />
+                </Link>
+              </div>
+            </article>
           ))}
         </div>
-
-        {/* Hover Quote Reveal */}
-        <div className="absolute inset-0 p-5 flex flex-col justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10 bg-black/35">
-          <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.7px] text-white">
-            <span>{item.venueType[locale]}</span>
-            <span className="bg-black px-2 py-0.5 rounded-[4px] border border-[#6798ff]">
-              {item.reviewsDelta}
-            </span>
-          </div>
-          <div className="space-y-2">
-            <p className="text-[14px] leading-[1.45] text-white font-medium">
-              {item.quote[locale]}
-            </p>
-            <div className="font-mono text-[11px] text-white/85">
-              {item.author[locale]} · {item.city}
-            </div>
-          </div>
-        </div>
-
-        {/* Resting Caption Bar */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 group-hover:opacity-0 transition-opacity duration-200">
-          <span className="dt-tag bg-[#0a0a0a]/90 text-white border-[#313131]">
-            {item.venueType[locale]}
-          </span>
-          <span className="dt-tag bg-[#0a0a0a]/90 text-[#6798ff] border-[#313131]">
-            {item.beforeRating} → {item.afterRating}
-          </span>
-        </div>
-      </div>
-
-      <div className="p-5 flex items-center justify-between gap-4 border-t border-[#1e1e1e]">
-        <div className="min-w-0">
-          <div className="text-[17px] font-medium text-white truncate">
-            {item.venueName}
-          </div>
-          <div className="text-[13px] text-[#a7a7a7] truncate">
-            {item.stickerUsed[locale]}
-          </div>
-        </div>
-        <ArrowRight
-          size={16}
-          className="text-[#a7a7a7] group-hover:text-[#6798ff] shrink-0 transition-colors"
-        />
-      </div>
-    </Link>
-  );
-}
-
-export function CasesPixelSection() {
-  const { t } = useI18n();
-  const featured = CASE_STUDIES.slice(0, 4);
-
-  return (
-    <section className="px-4 sm:px-6 py-24 border-b border-[#1e1e1e]">
-      <div className="max-w-[1200px] mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-          <div>
-            <div className="dt-eyebrow mb-3">{t.home.casesEyebrow}</div>
-            <h2 className="text-[32px] sm:text-[40px] font-medium leading-[1.18] tracking-[-0.02em] text-white max-w-[660px]">
-              {t.home.casesTitle}
-            </h2>
-          </div>
-
-          <Link href="/cases" className="dt-btn-secondary shrink-0">
-            <span>{t.home.casesCta}</span>
-            <ArrowRight size={14} />
+        <div className="flex flex-wrap gap-3 mt-8">
+          <Link className="dt-btn-primary" href="/catalog">
+            {t.common.goToCatalog}
           </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {featured.map((item) => (
-            <CasePixelCard key={item.id} item={item} />
-          ))}
+          <Link className="dt-btn-secondary" href="/industries">
+            {t.nav.industries}
+          </Link>
         </div>
       </div>
     </section>

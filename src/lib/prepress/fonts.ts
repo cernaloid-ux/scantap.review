@@ -68,7 +68,10 @@ export async function loadPrepressFonts(): Promise<PrepressFontSet> {
         )
       );
       return Object.fromEntries(entries) as unknown as PrepressFontSet;
-    })();
+    })().catch((error) => {
+      browserFontPromise = null;
+      throw error;
+    });
   }
 
   return browserFontPromise;

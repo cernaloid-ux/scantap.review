@@ -15,6 +15,7 @@ export interface VectorPathPrimitive {
   stroke?: string;
   strokeWidthMm?: number;
   id?: string;
+  moveKey?: "headlineMm" | "subtitleMm";
 }
 
 export interface VectorRectGroupPrimitive {
@@ -505,6 +506,14 @@ export function computePlaqueLayout(
     subtitleMm: 0,
     brandMm: 0,
   };
+  const dx = design.elementOffsetsX ?? {};
+  // Keep moved content inside the trim, including on a multi-plaque sheet.
+  function movedX(x: number, width: number, offset = 0) {
+    return clamp(x + offset, trimX, trimX + widthMm - width);
+  }
+  function movedY(y: number, height: number, offset = 0) {
+    return clamp(y + offset, trimY, trimY + heightMm - height);
+  }
   const aligns = design.elementAlignments ?? {};
 
   const badgeScale = clamp(design.badgeScale ?? 1, 0.6, 1.5);
@@ -532,41 +541,26 @@ export function computePlaqueLayout(
       ? parseAndSanitizeSvgLogo(design.logo.data)
       : null;
 
-  const pushQrWithOptionalQuietZone = (
-    qrX: number,
-    qrY: number,
-    qrBoxSize: number
-  ) => {
-    if (design.qrQuietZoneBg) {
-      const qPad = clamp(qrBoxSize * 0.08, 1.8, 4.5);
-      const innerSize = Math.max(12, qrBoxSize - qPad * 2);
-      primitives.push({
-        kind: "path",
-        id: "QRQuietZone",
-        d: roundedRectPath(
-          qrX,
-          qrY,
-          qrBoxSize,
-          qrBoxSize,
-          Math.min(4, qrBoxSize * 0.09)
-        ),
-        fill: design.qrQuietZoneColor || "#FFFFFF",
-      });
-      primitives.push({
-        kind: "qr",
-        runs: qrMatrix.toMmRuns(qrX + qPad, qrY + qPad, innerSize),
-        svgPathD: qrMatrix.toSvgPathData(qrX + qPad, qrY + qPad, innerSize),
-        fill: design.qrColor,
-      });
-    } else {
-      primitives.push({
-        kind: "qr",
-        runs: qrMatrix.toMmRuns(qrX, qrY, qrBoxSize),
-        svgPathD: qrMatrix.toSvgPathData(qrX, qrY, qrBoxSize),
-        fill: design.qrColor,
-      });
-    }
-  };
+  // Draw the entire four-module quiet zone above the other artwork.
+  const qrLayer: PlaquePrimitive[] = [];
+  function placeQr(x: number, y: number, size: number) {
+    const left = clamp(x + (dx.qrMm ?? 0), trimX + 1, trimX + widthMm - size - 1);
+    const top = clamp(y + offsets.qrMm, trimY + 1, trimY + heightMm - size - 1);
+    const cell = size / (qrMatrix.moduleCount + 8);
+    const inset = cell * 4;
+    const innerSize = cell * qrMatrix.moduleCount;
+    qrLayer.push({
+      kind: "path",
+      id: "QRQuietZone",
+      d: roundedRectPath(left, top, size, size, 0),
+      fill: design.qrQuietZoneBg ? design.qrQuietZoneColor : design.backgroundColor,
+    }, {
+      kind: "qr",
+      runs: qrMatrix.toMmRuns(left + inset, top + inset, innerSize),
+      svgPathD: qrMatrix.toSvgPathData(left + inset, top + inset, innerSize),
+      fill: design.qrColor,
+    });
+  }
 
   const isLandscape = widthMm > heightMm * 1.15;
 
@@ -627,8 +621,10 @@ export function computePlaqueLayout(
       const ratio = parsedSvgLogo?.aspectRatio ?? design.logo.aspectRatio ?? 1;
       const w = Math.min(leftColWidth, h * ratio);
       const finalH = w / ratio;
-      const lx = alignedX(aligns.logo ?? design.alignment, safeLeft, leftSafeRight, w);
-      const ly = cursorY + (offsets.logoMm || 0);
+      const lx = movedX(
+        alignedX(aligns.logo ?? design.alignment, safeLeft, leftSafeRight, w), w, dx.logoMm
+      );
+      const ly = movedY(cursorY, finalH, offsets.logoMm);
       if (design.logo.format === "svg" && parsedSvgLogo) {
         primitives.push({
           kind: "svg-logo",
@@ -671,17 +667,16 @@ export function computePlaqueLayout(
     if (headLines.length > 0) {
       const fs = baseHeadSize * scaleDown;
       const lh = fs * 1.18;
-      let hy = cursorY + (offsets.headlineMm || 0);
+      let hy = movedY(cursorY, headLines.length * lh, offsets.headlineMm);
       for (const line of headLines) {
         const lw = measureTextWidthMm(fonts.black, line, fs);
-        const lx = alignedX(
-          aligns.headline ?? design.alignment,
-          safeLeft,
-          leftSafeRight,
-          lw
+        const lx = movedX(
+          alignedX(aligns.headline ?? design.alignment, safeLeft, leftSafeRight, lw),
+          lw,
+          dx.headlineMm
         );
         const d = textLineToPathData(fonts.black, line, lx, hy + fs * 0.85, fs);
-        if (d) primitives.push({ kind: "path", fill: design.textColor, d });
+        if (d) primitives.push({ kind: "path", moveKey: "headlineMm", fill: design.textColor, d });
         hy += lh;
       }
       cursorY += headLines.length * lh + gap * scaleDown;
@@ -690,14 +685,13 @@ export function computePlaqueLayout(
     if (subLines.length > 0) {
       const fs = baseSubSize * scaleDown;
       const lh = fs * 1.3;
-      let sy = cursorY + (offsets.subtitleMm || 0);
+      let sy = movedY(cursorY, subLines.length * lh, offsets.subtitleMm);
       for (const line of subLines) {
         const lw = measureTextWidthMm(fonts.regular, line, fs);
-        const lx = alignedX(
-          aligns.subtitle ?? design.alignment,
-          safeLeft,
-          leftSafeRight,
-          lw
+        const lx = movedX(
+          alignedX(aligns.subtitle ?? design.alignment, safeLeft, leftSafeRight, lw),
+          lw,
+          dx.subtitleMm
         );
         const d = textLineToPathData(
           fonts.regular,
@@ -706,7 +700,7 @@ export function computePlaqueLayout(
           sy + fs * 0.85,
           fs
         );
-        if (d) primitives.push({ kind: "path", fill: design.subtitleColor, d });
+        if (d) primitives.push({ kind: "path", moveKey: "subtitleMm", fill: design.subtitleColor, d });
         sy += lh;
       }
     }
@@ -723,9 +717,9 @@ export function computePlaqueLayout(
     const rightCenterX = safeRight - rightColWidth / 2;
     const qrX = rightCenterX - qrSize / 2;
     const qrY =
-      safeTop + (availableHeight - totalRightH) / 2 + (offsets.qrMm || 0);
+      safeTop + (availableHeight - totalRightH) / 2;
 
-    pushQrWithOptionalQuietZone(qrX, qrY, qrSize);
+    placeQr(qrX, qrY, qrSize);
 
     if (design.showNfcIcon) {
       const nfcY = qrY + qrSize + 2;
@@ -837,8 +831,10 @@ export function computePlaqueLayout(
         w = maxLogoW;
         h = w / ratio;
       }
-      const lx = alignedX(aligns.logo ?? design.alignment, safeLeft, safeRight, w);
-      const ly = cursorY + (offsets.logoMm || 0);
+      const lx = movedX(
+        alignedX(aligns.logo ?? design.alignment, safeLeft, safeRight, w), w, dx.logoMm
+      );
+      const ly = movedY(cursorY, h, offsets.logoMm);
       if (design.logo.format === "svg" && parsedSvgLogo) {
         primitives.push({
           kind: "svg-logo",
@@ -881,14 +877,13 @@ export function computePlaqueLayout(
     // Block 3: Headline
     if (headLines.length > 0) {
       const lh = headSize * 1.18;
-      let hy = cursorY + (offsets.headlineMm || 0);
+      let hy = movedY(cursorY, headLines.length * lh, offsets.headlineMm);
       for (const line of headLines) {
         const lw = measureTextWidthMm(fonts.black, line, headSize);
-        const lx = alignedX(
-          aligns.headline ?? design.alignment,
-          safeLeft,
-          safeRight,
-          lw
+        const lx = movedX(
+          alignedX(aligns.headline ?? design.alignment, safeLeft, safeRight, lw),
+          lw,
+          dx.headlineMm
         );
         const d = textLineToPathData(
           fonts.black,
@@ -897,14 +892,14 @@ export function computePlaqueLayout(
           hy + headSize * 0.84,
           headSize
         );
-        if (d) primitives.push({ kind: "path", fill: design.textColor, d });
+        if (d) primitives.push({ kind: "path", moveKey: "headlineMm", fill: design.textColor, d });
         hy += lh;
       }
       cursorY += headLines.length * lh + gap;
     }
 
     // Block 4: QR + NFC zone
-    const qrRowY = cursorY + (offsets.qrMm || 0);
+    const qrRowY = cursorY;
     const qrAlign = aligns.qr ?? design.alignment;
 
     if (design.layoutPreset === "compact") {
@@ -935,7 +930,7 @@ export function computePlaqueLayout(
         qy += nfcH + Math.max(2.5, gap * 0.65);
       }
       const qrX = alignedX(qrAlign, safeLeft, safeRight, qrTargetSize);
-      pushQrWithOptionalQuietZone(qrX, qy, qrTargetSize);
+      placeQr(qrX, qy, qrTargetSize);
       cursorY += computeQrRowHeight(qrTargetSize) + gap;
     } else {
       const nfcBlockW = design.showNfcIcon
@@ -949,7 +944,7 @@ export function computePlaqueLayout(
         const totalPairW = qrTargetSize + pairGap + nfcBlockW;
         const qrX = alignedX(qrAlign, safeLeft, safeRight, totalPairW);
 
-        pushQrWithOptionalQuietZone(qrX, qrRowY, qrTargetSize);
+        placeQr(qrX, qrRowY, qrTargetSize);
 
         const nfcCx = qrX + qrTargetSize + pairGap + nfcBlockW / 2;
         const nfcCy = qrRowY + qrTargetSize / 2;
@@ -998,7 +993,7 @@ export function computePlaqueLayout(
         cursorY += qrTargetSize + gap;
       } else {
         const qrX = alignedX(qrAlign, safeLeft, safeRight, qrTargetSize);
-        pushQrWithOptionalQuietZone(qrX, qrRowY, qrTargetSize);
+        placeQr(qrX, qrRowY, qrTargetSize);
         cursorY += qrTargetSize + gap;
 
         if (design.showNfcIcon) {
@@ -1034,14 +1029,13 @@ export function computePlaqueLayout(
     // Block 5: Subtitle / instruction
     if (subLines.length > 0) {
       const lh = subSize * 1.32;
-      let sy = cursorY + (offsets.subtitleMm || 0);
+      let sy = movedY(cursorY, subLines.length * lh, offsets.subtitleMm);
       for (const line of subLines) {
         const lw = measureTextWidthMm(fonts.regular, line, subSize);
-        const lx = alignedX(
-          aligns.subtitle ?? design.alignment,
-          safeLeft,
-          safeRight,
-          lw
+        const lx = movedX(
+          alignedX(aligns.subtitle ?? design.alignment, safeLeft, safeRight, lw),
+          lw,
+          dx.subtitleMm
         );
         const d = textLineToPathData(
           fonts.regular,
@@ -1050,7 +1044,7 @@ export function computePlaqueLayout(
           sy + subSize * 0.85,
           subSize
         );
-        if (d) primitives.push({ kind: "path", fill: design.subtitleColor, d });
+        if (d) primitives.push({ kind: "path", moveKey: "subtitleMm", fill: design.subtitleColor, d });
         sy += lh;
       }
     }
@@ -1124,6 +1118,8 @@ export function computePlaqueLayout(
       }
     }
   }
+
+  primitives.push(...qrLayer);
 
   // CutContour line (exact trim box with rounded corners)
   const shouldCut = options.includeCutContour ?? design.showCutContour;

@@ -7,7 +7,7 @@ import { LeadsConsole } from "@/components/admin/leads-console";
 import { LoginForm } from "@/components/admin/login-form";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
 import { SecurityConsole } from "@/components/admin/security-console";
-import { PlaqueEditor } from "@/components/editor/plaque-editor";
+import { BatchStudio } from "@/components/editor/batch-studio";
 import { RedirectStubView } from "@/components/redirect-stub";
 import { getDb, isDatabaseConfigured } from "@/db";
 import {
@@ -15,6 +15,8 @@ import {
   authAuditLogs,
   authLockouts,
   orderLeads,
+  plaqueBatches,
+  plaques,
   scanEvents,
   venues,
 } from "@/db/schema";
@@ -24,18 +26,23 @@ import {
   isAdminUsernameRequired,
 } from "@/lib/auth";
 import { detectDeviceType } from "@/lib/scan-telemetry";
-import { getPublicBaseUrl, RESERVED_SLUGS } from "@/lib/validation";
+import { RESERVED_SLUGS } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
   return {
+    referrer: isAdminSecretPath(slug) ? "no-referrer" : undefined,
     robots: { index: false, follow: false },
   };
 }
 
 export default async function DynamicSlugCodePage(props: {
   params: Promise<{ slug: string; code: string }>;
+  searchParams: Promise<{ batch?: string }>;
 }) {
   const { slug: rawSlug, code: rawCode } = await props.params;
   const slug = rawSlug.trim();
@@ -61,25 +68,10 @@ export default async function DynamicSlugCodePage(props: {
     }
 
     if (lowerCode === "editor") {
+      const { batch } = await props.searchParams;
       return (
         <ProtectedAdminLayout secretSegment={slug} activeNav="editor">
-          <div className="space-y-6">
-            <div className="pb-6 border-b border-dashed border-graphite">
-              <span className="index-eyebrow mb-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-periwinkle inline-block" />
-                STANDALONE VECTOR WORKBENCH
-              </span>
-              <h1 className="index-heading text-paper">
-                Конструктор табличек для типографии
-              </h1>
-              <p className="text-[14px] text-steel mt-1">
-                Свободный режим: задайте любой URL, размер в миллиметрах,
-                логотип и выгрузите чистый PDF 1.4 / SVG 1.1 в кривых для
-                CorelDRAW X4/X5.
-              </p>
-            </div>
-            <PlaqueEditor defaultUrl={`${getPublicBaseUrl()}/demo`} />
-          </div>
+          <EditorPageContent batchId={batch} />
         </ProtectedAdminLayout>
       );
     }
@@ -103,11 +95,13 @@ export default async function DynamicSlugCodePage(props: {
     notFound();
   }
 
+  // "qr" was already reserved, so no existing venue route can be shadowed.
+  const isBatch = lowerSlug === "qr" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lowerCode);
   // 2. Reject reserved slugs (including /admin/*, /login/*, /dashboard/*, /wp-admin/*)
   if (
     !lowerSlug ||
     !lowerCode ||
-    RESERVED_SLUGS.has(lowerSlug) ||
+    (!isBatch && RESERVED_SLUGS.has(lowerSlug)) ||
     lowerCode === "login" ||
     lowerCode === "editor" ||
     lowerCode === "security" ||
@@ -130,10 +124,15 @@ export default async function DynamicSlugCodePage(props: {
   try {
     const db = getDb();
     const result = await db.execute<{
-      target_url: string;
-      venue_id: string;
+      target_url: string | null;
+      venue_id: string | null;
       plaque_id: string;
-    }>(sql`
+    }>(isBatch ? sql`
+      UPDATE plaques
+      SET scan_count = scan_count + 1, last_scanned_at = NOW()
+      WHERE id = ${lowerCode} AND batch_id IS NOT NULL
+      RETURNING target_url_override AS target_url, venue_id, id AS plaque_id
+    ` : sql`
       UPDATE plaques p
       SET scan_count = p.scan_count + 1,
           last_scanned_at = NOW()
@@ -148,11 +147,11 @@ export default async function DynamicSlugCodePage(props: {
     `);
 
     const row = result.rows[0];
-    if (row?.target_url) {
+    if (row) {
       destinationUrl = row.target_url;
       matchedVenueId = row.venue_id;
       matchedPlaqueId = row.plaque_id;
-    } else {
+    } else if (!isBatch) {
       const existingVenue = await db
         .select({ name: venues.name, isActive: venues.isActive })
         .from(venues)
@@ -168,7 +167,7 @@ export default async function DynamicSlugCodePage(props: {
     dbFailed = true;
   }
 
-  if (destinationUrl && matchedVenueId) {
+  if (matchedPlaqueId) {
     const reqHeaders = await headers();
     const deviceType = detectDeviceType(reqHeaders.get("user-agent"));
     const venueIdForLog = matchedVenueId;
@@ -184,7 +183,13 @@ export default async function DynamicSlugCodePage(props: {
         console.error("[telemetry] Failed logging scan_events:", err);
       }
     });
-    redirect(destinationUrl);
+    if (destinationUrl) redirect(destinationUrl);
+    return (
+      <main className="min-h-screen bg-void text-paper grid place-content-center p-8 text-center">
+        <h1 className="text-3xl">ScanTap</h1>
+        <p className="mt-4 text-steel">Эта табличка пока не настроена.</p>
+      </main>
+    );
   }
 
   if (dbFailed) {
@@ -209,6 +214,51 @@ export default async function DynamicSlugCodePage(props: {
   }
 
   notFound();
+}
+
+async function EditorPageContent({ batchId }: { batchId?: string }) {
+  const db = getDb();
+  const batches = await db
+    .select({
+      id: plaqueBatches.id,
+      batchDate: plaqueBatches.batchDate,
+      templateId: plaqueBatches.templateId,
+      quantity: sql<number>`count(*)::int`,
+    })
+    .from(plaqueBatches)
+    .innerJoin(plaques, eq(plaques.batchId, plaqueBatches.id))
+    .groupBy(plaqueBatches.id)
+    .orderBy(desc(plaqueBatches.createdAt));
+  const selected = batches.find((item) => item.id === batchId);
+  if (!selected) return <BatchStudio key="new" batches={batches} items={[]} />;
+
+  const [[batch], items] = await Promise.all([
+    db.select({ designConfig: plaqueBatches.designConfig })
+      .from(plaqueBatches)
+      .where(eq(plaqueBatches.id, selected.id))
+      .limit(1),
+    db.select({
+      id: plaques.id,
+      code: plaques.code,
+      targetUrl: plaques.targetUrlOverride,
+    }).from(plaques)
+      .where(eq(plaques.batchId, selected.id))
+      .orderBy(sql`length(${plaques.code})`, plaques.code),
+  ]);
+  if (!batch || !items.length) notFound();
+
+  return (
+    <BatchStudio
+      key={selected.id}
+      batches={batches}
+      selected={selected}
+      initialDesign={batch.designConfig}
+      items={items.map((item) => ({
+        ...item,
+        url: `https://scantap.review/qr/${item.id}`,
+      }))}
+    />
+  );
 }
 
 async function SecurityPageContent() {

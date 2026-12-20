@@ -134,16 +134,15 @@ export function LeadsConsole({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-dashed border-graphite">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-graphite">
         <div>
           <span className="index-eyebrow mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-periwinkle inline-block" />
-            INBOUND ORDER LEADS
+            ScanTap Studio
           </span>
           <h1 className="index-heading text-paper">Заявки с сайта</h1>
           <p className="text-[14px] text-steel mt-1">
-            Входящие запросы на изготовление NFC/QR-табличек из формы на
-            главной странице.
+            Заказы из корзины и заявки на консультацию.
           </p>
         </div>
 
@@ -172,7 +171,7 @@ export function LeadsConsole({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-2 border border-dashed font-mono text-[11px] uppercase cursor-pointer ${
+            className={`px-3.5 py-2 border font-mono text-[12px] uppercase cursor-pointer ${
               filter === tab.id
                 ? "border-paper bg-carbon text-paper"
                 : "border-graphite text-steel hover:text-paper"
@@ -184,7 +183,7 @@ export function LeadsConsole({
       </div>
 
       {convertError ? (
-        <div className="border border-dashed border-paper/60 bg-carbon px-3.5 py-2.5 font-mono text-[12px] text-paper">
+        <div className="border border-paper/60 bg-carbon px-3.5 py-2.5 font-mono text-[12px] text-paper">
           {convertError}
         </div>
       ) : null}
@@ -208,15 +207,15 @@ export function LeadsConsole({
                   <span className="text-[18px] font-bold tracking-[-0.01em] text-paper">
                     {lead.venueName}
                   </span>
-                  <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-dashed border-periwinkle text-periwinkle">
+                  <span className="font-mono text-[12px] uppercase px-2 py-0.5 border border-periwinkle text-periwinkle">
                     {lead.quantity} шт.
                   </span>
                   {typeof lead.totalMdl === "number" && lead.totalMdl > 0 ? (
-                    <span className="font-mono text-[10px] uppercase px-2 py-0.5 border border-dashed border-paper/60 text-paper">
+                    <span className="font-mono text-[12px] uppercase px-2 py-0.5 border border-paper/60 text-paper">
                       {lead.totalMdl} MDL
                     </span>
                   ) : null}
-                  <span className="font-mono text-[11px] text-steel">
+                  <span className="font-mono text-[12px] text-steel">
                     {fmtDate(lead.createdAt)}
                   </span>
                 </div>
@@ -241,7 +240,7 @@ export function LeadsConsole({
                     {lead.items.map((item, idx) => (
                       <span
                         key={`${lead.id}-it-${idx}`}
-                        className="border border-dashed border-graphite bg-void px-2 py-0.5 font-mono text-[10px] text-ash"
+                        className="border border-graphite bg-void px-2 py-0.5 font-mono text-[12px] text-ash"
                       >
                         {item.title} ({item.shape === "round" ? "Ø6см" : "6×6см"}) ×{" "}
                         {item.quantity} @ {item.unitPriceMdl} лей
@@ -273,12 +272,12 @@ export function LeadsConsole({
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-dashed border-void">
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-void">
                 <button
                   type="button"
                   disabled={convertingId === lead.id}
                   onClick={() => handleConvertLead(lead.id)}
-                  className="index-pill-btn text-[11px] py-1.5 px-3"
+                  className="index-pill-btn text-[12px] py-1.5 px-3"
                 >
                   <PlusCircle size={13} />
                   <span>
@@ -288,14 +287,14 @@ export function LeadsConsole({
                   </span>
                 </button>
 
-                <div className="inline-flex border border-dashed border-graphite bg-void p-0.5">
+                <div className="inline-flex border border-graphite bg-void p-0.5">
                   {(["new", "in_progress", "done"] as OrderLeadStatus[]).map(
                     (st) => (
                       <button
                         key={st}
                         type="button"
                         onClick={() => handleStatusChange(lead.id, st)}
-                        className={`px-2.5 py-1 font-mono text-[10px] uppercase cursor-pointer transition-colors ${
+                        className={`px-2.5 py-1 font-mono text-[12px] uppercase cursor-pointer transition-colors ${
                           lead.status === st
                             ? "bg-carbon text-paper"
                             : "text-steel hover:text-paper"
@@ -310,7 +309,7 @@ export function LeadsConsole({
                 <button
                   type="button"
                   onClick={() => handleDelete(lead.id)}
-                  className="p-2 border border-dashed border-graphite text-steel hover:text-paper hover:border-paper cursor-pointer"
+                  className="p-2 border border-graphite text-steel hover:text-paper hover:border-paper cursor-pointer"
                   title="Удалить заявку"
                 >
                   <Trash2 size={14} />
