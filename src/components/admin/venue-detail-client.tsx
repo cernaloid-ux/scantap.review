@@ -408,6 +408,7 @@ export function VenueDetailClient({
       </div>
 
       <nav aria-label="Быстрый переход" className="flex flex-wrap gap-2">
+        <Link className="dt-btn-primary" href={`${adminBasePath}/batches?venue=${venue.id}`}>Партии</Link>
         <a className="dt-btn-secondary" href="#venue-settings">Назначение</a>
         <a className="dt-btn-secondary" href="#venue-print">Макет и печать</a>
         <a className="dt-btn-secondary" href="#venue-qr">QR и NFC</a>

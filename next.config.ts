@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/admin/batches": ["./public/fonts/*.ttf"],
+  },
   turbopack: {
     rules: {
       "*.css": {

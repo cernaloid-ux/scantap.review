@@ -247,6 +247,7 @@ export function VenuesDashboard({
           </p>
         </div>
 
+        <Link href={`${adminBasePath}/batches`} className="dt-btn-secondary">История партий</Link>
         <Link href={`${adminBasePath}/editor`} className="dt-btn-primary shrink-0">
           <Plus size={14} /> Создать партию
         </Link>
@@ -648,6 +649,7 @@ export function VenuesDashboard({
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <Link className="dt-btn-secondary" href={`${adminBasePath}/batches?venue=${venue.id}`}>Партии</Link>
                     <Link
                       href={`${adminBasePath}/venues/${venue.id}`}
                       className="index-pill-btn text-[12px] py-1.5 px-4"

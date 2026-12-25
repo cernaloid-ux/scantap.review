@@ -38,6 +38,10 @@ export const venues = pgTable("venues", {
 
 export const plaqueBatches = pgTable("plaque_batches", {
   id: uuid("id").defaultRandom().primaryKey(),
+  venueId: uuid("venue_id").references(() => venues.id, { onDelete: "set null" }),
+  name: text("name").default("").notNull(),
+  tag: text("tag").default("").notNull(),
+  comment: text("comment").default("").notNull(),
   batchDate: date("batch_date").notNull(),
   templateId: text("template_id").notNull(),
   designConfig: jsonb("design_config").$type<PlaqueDesignConfig>().notNull(),
@@ -51,6 +55,7 @@ export const plaques = pgTable(
     venueId: uuid("venue_id")
       .references(() => venues.id, { onDelete: "cascade" }),
     batchId: uuid("batch_id").references(() => plaqueBatches.id, { onDelete: "restrict" }),
+    label: text("label").default("").notNull(),
     code: text("code").notNull(),
     targetUrlOverride: text("target_url_override"),
     scanCount: integer("scan_count").default(0).notNull(),

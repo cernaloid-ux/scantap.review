@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: {
 
 export default async function DynamicSlugCodePage(props: {
   params: Promise<{ slug: string; code: string }>;
-  searchParams: Promise<{ batch?: string }>;
+  searchParams: Promise<{ batch?: string; venue?: string }>;
 }) {
   const { slug: rawSlug, code: rawCode } = await props.params;
   const slug = rawSlug.trim();
@@ -67,11 +67,11 @@ export default async function DynamicSlugCodePage(props: {
       );
     }
 
-    if (lowerCode === "editor") {
-      const { batch } = await props.searchParams;
+    if (lowerCode === "editor" || lowerCode === "batches") {
+      const { batch, venue } = await props.searchParams;
       return (
-        <ProtectedAdminLayout secretSegment={slug} activeNav="editor">
-          <EditorPageContent batchId={batch} />
+        <ProtectedAdminLayout secretSegment={slug} activeNav={lowerCode === "editor" ? "editor" : "venues"}>
+          <EditorPageContent batchId={batch} venue={venue} history={lowerCode === "batches"} />
         </ProtectedAdminLayout>
       );
     }
@@ -216,11 +216,17 @@ export default async function DynamicSlugCodePage(props: {
   notFound();
 }
 
-async function EditorPageContent({ batchId }: { batchId?: string }) {
+async function EditorPageContent({ batchId, venue, history }: { batchId?: string; venue?: string; history: boolean }) {
   const db = getDb();
+  const places = await db.select({ id: venues.id, name: venues.name }).from(venues).orderBy(venues.name);
   const batches = await db
     .select({
       id: plaqueBatches.id,
+      name: plaqueBatches.name,
+      tag: plaqueBatches.tag,
+      comment: plaqueBatches.comment,
+      venueId: plaqueBatches.venueId,
+      assigned: sql<number>`count(${plaques.targetUrlOverride})::int`,
       batchDate: plaqueBatches.batchDate,
       templateId: plaqueBatches.templateId,
       quantity: sql<number>`count(*)::int`,
@@ -228,9 +234,11 @@ async function EditorPageContent({ batchId }: { batchId?: string }) {
     .from(plaqueBatches)
     .innerJoin(plaques, eq(plaques.batchId, plaqueBatches.id))
     .groupBy(plaqueBatches.id)
-    .orderBy(desc(plaqueBatches.createdAt));
+    .orderBy(desc(plaqueBatches.batchDate), desc(plaqueBatches.createdAt));
   const selected = batches.find((item) => item.id === batchId);
-  if (!selected) return <BatchStudio key="new" batches={batches} items={[]} />;
+  const shared = { places, venue, history };
+  if (batchId && !selected) notFound();
+  if (!selected) return <BatchStudio {...shared} key={venue || "new"} batches={batches} items={[]} />;
 
   const [[batch], items] = await Promise.all([
     db.select({ designConfig: plaqueBatches.designConfig })
@@ -239,6 +247,7 @@ async function EditorPageContent({ batchId }: { batchId?: string }) {
       .limit(1),
     db.select({
       id: plaques.id,
+      label: plaques.label,
       code: plaques.code,
       targetUrl: plaques.targetUrlOverride,
     }).from(plaques)
@@ -249,7 +258,7 @@ async function EditorPageContent({ batchId }: { batchId?: string }) {
 
   return (
     <BatchStudio
-      key={selected.id}
+      {...shared} key={selected.id}
       batches={batches}
       selected={selected}
       initialDesign={batch.designConfig}

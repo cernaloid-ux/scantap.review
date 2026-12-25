@@ -22,6 +22,7 @@ export async function PATCH(
 
   try {
     const body = (await request.json().catch(() => null)) as {
+      label?: unknown;
       code?: unknown;
       targetUrlOverride?: unknown;
     } | null;
@@ -46,6 +47,14 @@ export async function PATCH(
 
     const patch: Partial<typeof plaques.$inferInsert> = {};
 
+    if(existing.batchId && body.label!==undefined){
+      if(typeof body.label!=="string"||body.label.length>100||body.code!==undefined)return NextResponse.json({error:"Проверьте название."},{status:400});
+      patch.label=body.label.trim();
+      if(body.targetUrlOverride===undefined){
+        const [plaque]=await db.update(plaques).set(patch).where(eq(plaques.id,id)).returning();
+        return NextResponse.json({plaque});
+      }
+    }
     if (existing.batchId && (body.code !== undefined ||
         (body.targetUrlOverride !== null && typeof body.targetUrlOverride !== "string"))) {
       return NextResponse.json({ error: "Укажите адрес. Код партии неизменяем." }, { status: 400 });
