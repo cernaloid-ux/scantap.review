@@ -2,6 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { record, type Context } from "@/lib/analytics/record";
 import { after } from "next/server";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
 import {
@@ -52,6 +53,7 @@ function DatabaseMissingBanner() {
 }
 
 export default async function DynamicSlugPage(props: {
+  searchParams: Promise<Record<string,string|string[]|undefined>>;
   params: Promise<{ slug: string }>;
 }) {
   const { slug: rawSlug } = await props.params;
@@ -81,6 +83,8 @@ export default async function DynamicSlugPage(props: {
     notFound();
   }
 
+  const started = new Date().getTime();
+  let snapshot: Context | undefined;
   let destinationUrl: string | null = null;
   let matchedVenueId: string | null = null;
   let pausedVenueName: string | null = null;
@@ -95,11 +99,12 @@ export default async function DynamicSlugPage(props: {
         lastScannedAt: new Date(),
       })
       .where(andActiveSlug(lowerSlug))
-      .returning({ id: venues.id, targetUrl: venues.targetUrl });
+      .returning({ id: venues.id, name: venues.name, targetUrl: venues.targetUrl });
 
     if (updated.length > 0) {
       matchedVenueId = updated[0].id;
       destinationUrl = updated[0].targetUrl;
+      snapshot = {venue_id:matchedVenueId,venue:updated[0].name,plaque_id:null};
     } else {
       const existing = await db
         .select({ name: venues.name, isActive: venues.isActive })
@@ -118,6 +123,7 @@ export default async function DynamicSlugPage(props: {
 
   if (destinationUrl && matchedVenueId) {
     const reqHeaders = await headers();
+    if (snapshot) record(started, reqHeaders, props.searchParams, destinationUrl, snapshot);
     const deviceType = detectDeviceType(reqHeaders.get("user-agent"));
     const venueIdForLog = matchedVenueId;
     after(async () => {

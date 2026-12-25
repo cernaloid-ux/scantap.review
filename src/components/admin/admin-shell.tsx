@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   LogOut,
   PenTool,
+  ChartColumn,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +21,7 @@ export function AdminShell({
 }: {
   children: React.ReactNode;
   basePath: string;
-  activeNav?: "venues" | "leads" | "editor" | "security";
+  activeNav?: "venues" | "leads" | "editor" | "security" | "analytics";
 }) {
   const router = useRouter();
 
@@ -48,6 +49,12 @@ export function AdminShell({
       href: `${basePath}/editor`,
       label: "Конструктор",
       icon: PenTool,
+    },
+    {
+      id: "analytics" as const,
+      href: `${basePath}/analytics`,
+      label: "Статистика",
+      icon: ChartColumn,
     },
     {
       id: "security" as const,
@@ -111,7 +118,7 @@ export function AdminShell({
         </div>
 
         {/* Mobile sub-nav */}
-        <div className="lg:hidden grid grid-cols-4 border-t border-graphite">
+        <div className="lg:hidden grid grid-cols-5 border-t border-graphite">
           {navItems.map((item, idx) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
@@ -119,7 +126,7 @@ export function AdminShell({
               <Link
                 key={item.id}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-1 py-2 text-xs min-w-0 font-medium ${
+                className={`flex flex-col items-center justify-center gap-1 py-2 text-[10px] sm:text-xs min-w-0 font-medium ${
                   idx > 0 ? "border-l border-graphite" : ""
                 } ${active ? "bg-carbon text-paper" : "text-steel"}`}
               >

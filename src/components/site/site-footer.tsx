@@ -196,6 +196,7 @@ export function SiteFooter() {
             <span>{t.footer.copyright}</span>
             <span>·</span>
             <span>{t.footer.madeForMd}</span>
+            <Link href="/contacts/privacy/qr">{{ru:"Приватность QR/NFC",ro:"Confidențialitate QR/NFC",en:"QR/NFC privacy"}[locale]}</Link>
           </div>
 
           <div className="inline-flex items-center rounded-[8px] border border-[#313131] bg-[#141414] p-0.5">

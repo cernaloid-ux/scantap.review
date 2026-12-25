@@ -199,3 +199,24 @@ export type AuthAuditLogRecord = typeof authAuditLogs.$inferSelect;
 export type AdminSessionRecord = typeof adminSessions.$inferSelect;
 export type OrderLeadRecord = typeof orderLeads.$inferSelect;
 export type ScanEventRecord = typeof scanEvents.$inferSelect;
+
+// Historical snapshots: reassigning a plaque must never move earlier traffic.
+export const linkEvents = pgTable("link_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  occurredAt: timestamp("occurred_at", {withTimezone:true}).notNull(),
+  venueId:uuid("venue_id"), venue:text("venue"),
+  batchId:uuid("batch_id"), batch:text("batch"),tag:text("tag"),
+  plaqueId:uuid("plaque_id"), label:text("label"),code:text("code"),
+  destination:text("destination"),
+  status:integer("status").notNull(), elapsedMs:integer("elapsed_ms").notNull(),
+  kind:text("kind").notNull(), source:text("source"),
+  device:text("device"), os:text("os"), browser:text("browser"),
+  language:text("language"), country:text("country"), referrer:text("referrer"),
+  region:text("region"),city:text("city"),manufacturer:text("manufacturer"),model:text("model"),
+  campaign:text("campaign"),
+}, t=>[
+ index("link_events_time").on(t.occurredAt,t.id),
+ index("link_events_venue_time").on(t.venueId,t.occurredAt),
+ index("link_events_batch_time").on(t.batchId,t.occurredAt),
+ index("link_events_plaque_time").on(t.plaqueId,t.occurredAt),
+])

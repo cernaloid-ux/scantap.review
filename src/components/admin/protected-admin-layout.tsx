@@ -9,7 +9,7 @@ export async function ProtectedAdminLayout({
   children,
 }: {
   secretSegment: string;
-  activeNav: "venues" | "leads" | "editor" | "security";
+  activeNav: "venues" | "leads" | "editor" | "security" | "analytics";
   children: React.ReactNode;
 }) {
   if (!isAdminSecretPath(secretSegment)) {

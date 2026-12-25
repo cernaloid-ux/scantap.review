@@ -2,7 +2,9 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { record, type Context } from "@/lib/analytics/record";
 import { after } from "next/server";
+import { Analytics } from "@/components/admin/analytics";
 import { LeadsConsole } from "@/components/admin/leads-console";
 import { LoginForm } from "@/components/admin/login-form";
 import { ProtectedAdminLayout } from "@/components/admin/protected-admin-layout";
@@ -42,7 +44,7 @@ export async function generateMetadata({ params }: {
 
 export default async function DynamicSlugCodePage(props: {
   params: Promise<{ slug: string; code: string }>;
-  searchParams: Promise<{ batch?: string; venue?: string }>;
+  searchParams: Promise<Record<string,string|string[]|undefined> & { batch?: string; venue?: string }>;
 }) {
   const { slug: rawSlug, code: rawCode } = await props.params;
   const slug = rawSlug.trim();
@@ -74,6 +76,10 @@ export default async function DynamicSlugCodePage(props: {
           <EditorPageContent batchId={batch} venue={venue} history={lowerCode === "batches"} />
         </ProtectedAdminLayout>
       );
+    }
+
+    if (lowerCode === "analytics") {
+      return <ProtectedAdminLayout secretSegment={slug} activeNav="analytics"><Analytics /></ProtectedAdminLayout>;
     }
 
     if (lowerCode === "security") {
@@ -115,6 +121,8 @@ export default async function DynamicSlugCodePage(props: {
     notFound();
   }
 
+  const started = new Date().getTime();
+  let snapshot: Context | undefined;
   let destinationUrl: string | null = null;
   let matchedVenueId: string | null = null;
   let matchedPlaqueId: string | null = null;
@@ -123,7 +131,7 @@ export default async function DynamicSlugCodePage(props: {
 
   try {
     const db = getDb();
-    const result = await db.execute<{
+    const result = await db.execute<Context & {
       target_url: string | null;
       venue_id: string | null;
       plaque_id: string;
@@ -131,7 +139,8 @@ export default async function DynamicSlugCodePage(props: {
       UPDATE plaques
       SET scan_count = scan_count + 1, last_scanned_at = NOW()
       WHERE id = ${lowerCode} AND batch_id IS NOT NULL
-      RETURNING target_url_override AS target_url, venue_id, id AS plaque_id
+      RETURNING target_url_override AS target_url, venue_id, id AS plaque_id,
+        label, code, batch_id
     ` : sql`
       UPDATE plaques p
       SET scan_count = p.scan_count + 1,
@@ -143,11 +152,12 @@ export default async function DynamicSlugCodePage(props: {
         AND v.is_active = true
       RETURNING COALESCE(p.target_url_override, v.target_url) AS target_url,
                 v.id AS venue_id,
-                p.id AS plaque_id
+                p.id AS plaque_id, p.label, p.code, v.name AS venue
     `);
 
     const row = result.rows[0];
     if (row) {
+      snapshot = row;
       destinationUrl = row.target_url;
       matchedVenueId = row.venue_id;
       matchedPlaqueId = row.plaque_id;
@@ -169,6 +179,7 @@ export default async function DynamicSlugCodePage(props: {
 
   if (matchedPlaqueId) {
     const reqHeaders = await headers();
+    if (snapshot) record(started, reqHeaders, props.searchParams, destinationUrl, snapshot);
     const deviceType = detectDeviceType(reqHeaders.get("user-agent"));
     const venueIdForLog = matchedVenueId;
     const plaqueIdForLog = matchedPlaqueId;
